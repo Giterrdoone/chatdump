@@ -12,7 +12,20 @@ export default defineConfig({
     tsconfigPaths: true,
   },
   plugins: [
-    tanstackStart(),
+    tanstackStart({
+      providerEnvironmentName: 'ssr',
+      serverFns: {
+        generateFunctionId: ({ variableName }) => variableName,
+      },
+      compilerTransforms: [
+        {
+          name: 'ensure-server-fn-discovery',
+          imports: [{ libName: '@tanstack/react-start', rootExport: 'createServerFn' }],
+          detect: /\bcreateServerFn\b/,
+          transform: () => {},
+        },
+      ],
+    } as any),
     viteReact(),
     tailwindcss(),
     nitro({
@@ -24,11 +37,32 @@ export default defineConfig({
       },
     }),
   ],
+  build: {
+    chunkSizeWarningLimit: 1000,
+    rollupOptions: {
+      output: {
+        manualChunks: (id) => {
+          if (id.includes('node_modules')) {
+            if (id.includes('react') || id.includes('react-dom')) {
+              return 'vendor-react'
+            }
+            if (id.includes('lucide-react')) {
+              return 'vendor-lucide'
+            }
+            if (id.includes('@tanstack')) {
+              return 'vendor-tanstack'
+            }
+            return 'vendor'
+          }
+        },
+      },
+    },
+  },
   environments: {
     ssr: {
       build: {
         rollupOptions: {
-          input: './server.ts',
+          input: './src/server.ts',
         },
       },
     },
