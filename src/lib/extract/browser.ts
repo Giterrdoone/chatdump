@@ -1,5 +1,6 @@
 import { load } from 'cheerio'
 import type { BrowserExtractor, NormalizedConversation } from '../types'
+import type { BrowserProxyConfig } from '../browser'
 import { ChatdumpError, getErrorMessage } from '../errors'
 import { getDefaultConversationTitle } from '../url'
 import { extractDomConversation, extractPageTitle, mergeDomImagesIntoConversation } from './dom'
@@ -9,14 +10,16 @@ export async function resolveBrowserFallback(
   url: string,
   browserExtractor: BrowserExtractor | undefined,
   originalCause: ChatdumpError,
+  proxy?: BrowserProxyConfig | null,
 ): Promise<{ conversation: NormalizedConversation; warnings: string[] }> {
-  const fallback = await tryBrowserFallback(url, browserExtractor)
+  const fallback = await tryBrowserFallback(url, browserExtractor, proxy)
   return resolveBrowserFallbackResult(fallback, originalCause, originalCause.code)
 }
 
 async function tryBrowserFallback(
   url: string,
   browserExtractor?: BrowserExtractor,
+  proxy?: BrowserProxyConfig | null,
 ): Promise<
   | {
       result: { conversation: NormalizedConversation; warnings: string[] }
@@ -33,7 +36,7 @@ async function tryBrowserFallback(
   })
 
   try {
-    const browserResult = await extractor(url)
+    const browserResult = await extractor(url, proxy ?? null)
 
     if (!browserResult) {
       console.warn('[chatdump] Browser fallback unavailable', { url })

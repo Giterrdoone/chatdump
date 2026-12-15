@@ -200,7 +200,9 @@ async function loadClaudeShareConversation(
       status: response.status,
     })
 
-    return resolveBrowserFallback(url.toString(), options.browserExtractor, error)
+    // The proxy already failed at the HTTP layer (e.g. 502 / network error).
+    // Route the browser directly instead of through the same broken proxy.
+    return resolveBrowserFallback(url.toString(), options.browserExtractor, error, null)
   }
 
   const responseText = await response.text()

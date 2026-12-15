@@ -16,8 +16,8 @@ import {
 import type { BrowserExtractResult } from './types'
 import { tryNormalizeShareUrl, type ShareProvider } from './url'
 
-const BROWSER_NAVIGATION_TIMEOUT_MS = 15_000
-const BROWSER_SIGNAL_TIMEOUT_MS = 10_000
+const BROWSER_NAVIGATION_TIMEOUT_MS = 30_000
+const BROWSER_SIGNAL_TIMEOUT_MS = 25_000
 const BROWSER_USER_AGENT =
   'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/137.0.0.0 Safari/537.36'
 const require = createRequire(import.meta.url)
@@ -43,12 +43,18 @@ type PlaywrightBrowser = {
 
 export async function extractConversationInBrowser(
   url: string,
+  proxy?: BrowserProxyConfig | null,
 ): Promise<BrowserExtractResult | null> {
   const provider = detectShareProvider(url)
-  const proxy = provider === 'claude' ? getClaudeBrowserProxyConfig() : null
+
+  // When no explicit proxy is provided, fall back to the env-configured
+  // Claude proxy. When `null` is explicitly passed, the browser connects
+  // directly (e.g. because the proxy already failed at the HTTP layer).
+  const resolvedProxy =
+    proxy !== undefined ? proxy : provider === 'claude' ? getClaudeBrowserProxyConfig() : null
 
   if (isVercelRuntime()) {
-    return extractConversationInServerlessBrowser(url, proxy)
+    return extractConversationInServerlessBrowser(url, resolvedProxy)
   }
 
   const resolvedPackagePath = resolveModulePath('playwright/package.json')
@@ -82,7 +88,7 @@ export async function extractConversationInBrowser(
   try {
     browser = await playwright.chromium.launch({
       headless: true,
-      ...(proxy ? { proxy } : {}),
+      ...(resolvedProxy ? { proxy: resolvedProxy } : {}),
     })
   } catch (cause) {
     logWarn('Playwright browser launch failed; browser fallback unavailable', {
