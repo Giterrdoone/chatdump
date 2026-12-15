@@ -10,7 +10,12 @@
     "start": "node .output/server/index.mjs",
     "test": "bun test",
     "typecheck": "tsc --noEmit",
-    "cli": "bun run src/cli.ts"
+    "cli": "bun run src/cli.ts",
+    "build:cli": "bun build --compile ./src/cli.ts --outfile ./chatdump",
+    "build:cli:macos-arm64": "bun build --compile ./src/cli.ts --outfile ./chatdump-macos-arm64",
+    "build:cli:macos-x64": "bun build --compile ./src/cli.ts --outfile ./chatdump-macos-x64",
+    "build:cli:linux-x64": "bun build --compile ./src/cli.ts --outfile ./chatdump-linux-x64",
+    "build:cli:windows-x64": "bun build --compile ./src/cli.ts --outfile ./chatdump-windows-x64.exe"
   },
   "bin": {
     "chatdump": "./src/cli.ts"
