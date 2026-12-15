@@ -1,3 +1,5 @@
+import { asRecord, normalizeTimestamp, readString, safeJsonParse } from './extract/utils'
+
 const GROK_DEFAULT_AUTHOR = 'Grok'
 const GROK_DEFAULT_TITLE = 'Shared Grok Conversation'
 const GROK_ASSET_ORIGIN = 'https://assets.grok.com'
@@ -217,31 +219,3 @@ function normalizeGrokRole(sender: unknown): string {
   }
 }
 
-function normalizeTimestamp(value: unknown): string | undefined {
-  if (typeof value !== 'string' || !value.trim()) {
-    return undefined
-  }
-
-  const trimmed = value.trim()
-  const date = new Date(trimmed)
-
-  return Number.isNaN(date.getTime()) ? trimmed : date.toISOString()
-}
-
-function asRecord(value: unknown): Record<string, unknown> | null {
-  return value && typeof value === 'object' && !Array.isArray(value)
-    ? (value as Record<string, unknown>)
-    : null
-}
-
-function readString(value: unknown): string | undefined {
-  return typeof value === 'string' && value.trim().length > 0 ? value.trim() : undefined
-}
-
-function safeJsonParse(text: string): unknown | null {
-  try {
-    return JSON.parse(text)
-  } catch {
-    return null
-  }
-}

@@ -1,4 +1,5 @@
 import { timingSafeEqual } from 'node:crypto'
+import { getErrorMessage } from './errors'
 import { convertShareUrlToMarkdown } from './extract'
 import type { ShareProvider } from './url'
 
@@ -211,7 +212,7 @@ async function buildProviderHealthResponse(
 }
 
 async function probeProviderShareUrl(
-  provider: ShareProvider,
+  _provider: ShareProvider,
   url: string,
 ): Promise<ProviderProbeResult> {
   const result = await convertShareUrlToMarkdown(url, {
@@ -383,8 +384,4 @@ function jsonResponse(
 
 function readNonEmptyEnv(value: string | null | undefined): string | null {
   return typeof value === 'string' && value.trim().length > 0 ? value.trim() : null
-}
-
-function getErrorMessage(cause: unknown): string {
-  return cause instanceof Error ? cause.message : 'unknown error'
 }

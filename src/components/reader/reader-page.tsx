@@ -631,26 +631,25 @@ export function ReaderView({ tool, id }: { tool: PlatformId; id: string }) {
       },
       ...library
         .filter((e) => e.url !== sourceUrl && e.url !== normalizedUrl)
-        .slice(0, 6)
-        .map((entry) => {
+        .flatMap((entry) => {
           const target = toReaderParams(entry.url)
-          return {
-            id: `reader:lib:${entry.url}`,
-            label: entry.title.trim() || entry.url,
-            group: 'Library',
-            icon: <FileText />,
-            run: () => {
-              if (target) {
+          if (!target) return []
+          return [
+            {
+              id: `reader:lib:${entry.url}`,
+              label: entry.title.trim() || entry.url,
+              group: 'Library',
+              icon: <FileText />,
+              run: () => {
                 void navigate({
                   to: '/$tool/$id',
                   params: { tool: target.tool, id: target.id },
                 })
-              } else {
-                void navigate({ to: '/view', search: { u: entry.url } })
-              }
+              },
             },
-          }
-        }),
+          ]
+        })
+        .slice(0, 6),
     ],
     [
       companionOpen,

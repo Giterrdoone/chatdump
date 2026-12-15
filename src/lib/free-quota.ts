@@ -1,6 +1,7 @@
+import { CLIENT_FP_HEADER } from './free-quota-constants'
 import { getClientIp } from './security'
 
-export const CLIENT_FP_HEADER = 'x-chatdump-fp'
+export { CLIENT_FP_HEADER } from './free-quota-constants'
 
 /**
  * Lightweight, zero-DB, runtime-agnostic free-tier quota guard for server-paid

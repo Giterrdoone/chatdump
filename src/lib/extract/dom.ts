@@ -1,8 +1,8 @@
-import { load, type CheerioAPI } from 'cheerio'
+import type { CheerioAPI } from 'cheerio'
 import type { AnyNode, Element } from 'domhandler'
 import type { CodeBlock, ContentBlock, ImageBlock, ListBlock, MessageRole, NormalizedConversation, NormalizedMessage, QuoteBlock, TableBlock } from '../types'
 import { getDefaultConversationTitle, tryNormalizeShareUrl } from '../url'
-import { normalizeInlineText, textBlock, BLOCK_TAGS } from './utils'
+import { BLOCK_TAGS, compactBlocks, normalizeInlineText, textBlock } from './utils'
 
 export function extractDomConversation(
   $: CheerioAPI,
@@ -54,7 +54,7 @@ export function extractDomConversation(
   }
 }
 
-export function extractClaudeDomConversation(
+function extractClaudeDomConversation(
   $: CheerioAPI,
   sourceUrl: string,
 ): NormalizedConversation | null {
@@ -285,7 +285,7 @@ function normalizeDomRole(value: string | undefined): MessageRole {
   }
 }
 
-export function extractBlocksFromNodes(nodes: AnyNode[], $: CheerioAPI): ContentBlock[] {
+function extractBlocksFromNodes(nodes: AnyNode[], $: CheerioAPI): ContentBlock[] {
   const blocks = nodes.flatMap((node) => extractBlocksFromNode(node, $))
   return compactBlocks(blocks)
 }
@@ -498,48 +498,6 @@ function wrap(token: string, text: string): string {
   }
 
   return `${token}${text}${token}`
-}
-
-function compactBlocks(blocks: ContentBlock[]): ContentBlock[] {
-  const compacted: ContentBlock[] = []
-
-  for (const block of blocks) {
-    if (!isMeaningfulBlock(block)) {
-      continue
-    }
-
-    const previous = compacted.at(-1)
-
-    if (previous?.kind === 'text' && block.kind === 'text') {
-      previous.text = `${previous.text}\n\n${block.text}`.trim()
-      continue
-    }
-
-    compacted.push(block)
-  }
-
-  return compacted
-}
-
-function isMeaningfulBlock(block: ContentBlock): boolean {
-  switch (block.kind) {
-    case 'text':
-      return block.text.trim().length > 0
-    case 'code':
-      return block.code.trim().length > 0
-    case 'quote':
-      return block.text.trim().length > 0
-    case 'list':
-      return block.items.some((item) => item.trim().length > 0)
-    case 'table':
-      return block.headers.length > 0 || block.rows.length > 0
-    case 'image':
-      return Boolean(block.url || block.alt || block.label)
-    case 'file':
-      return block.name.trim().length > 0
-    case 'unknown':
-      return Boolean(block.description || block.rawText)
-  }
 }
 
 export function extractPageTitle($: CheerioAPI, sourceUrl?: string): string {

@@ -24,9 +24,8 @@ import { Kbd } from '@/components/app/menu'
 import { LibraryGrid } from '@/components/home/library-grid'
 
 export const Route = createFileRoute('/')({
-  validateSearch: (search: Record<string, unknown>): { err?: string; u?: string } => {
-    const out: { err?: string; u?: string } = {}
-    if (typeof search.err === 'string') out.err = search.err
+  validateSearch: (search: Record<string, unknown>): { u?: string } => {
+    const out: { u?: string } = {}
     if (typeof search.u === 'string') out.u = search.u
     return out
   },
@@ -40,14 +39,13 @@ function HomePage() {
   const { openSettings, openPalette } = useAppShell()
 
   const [input, setInput] = useState(search.u ?? '')
-  const [error, setError] = useState<string | null>(search.err ?? null)
+  const [error, setError] = useState<string | null>(null)
   const [isDragging, setIsDragging] = useState(false)
   const inputRef = useRef<HTMLInputElement | null>(null)
 
   useEffect(() => {
     if (search.u) setInput(search.u)
-    if (search.err) setError(search.err)
-  }, [search.u, search.err])
+  }, [search.u])
 
   const detected = useMemo(() => detectPlatform(input), [input])
 
@@ -137,23 +135,27 @@ function HomePage() {
         keywords: 'api key gemini openai anthropic ollama',
         run: () => openSettings('summary'),
       },
-      ...library.slice(0, 8).map((entry) => {
-        const target = toReaderParams(entry.url)
-        return {
-          id: `library:${entry.url}`,
-          label: entry.title.trim() || entry.url,
-          group: 'Library',
-          icon: <FileText />,
-          keywords: `${entry.platform ?? ''} ${entry.url}`,
-          run: () => {
-            if (target) {
-              void navigate({ to: '/$tool/$id', params: { tool: target.tool, id: target.id } })
-            } else {
-              void navigate({ to: '/view', search: { u: entry.url } })
-            }
-          },
-        }
-      }),
+      ...library
+        .flatMap((entry) => {
+          const target = toReaderParams(entry.url)
+          if (!target) return []
+          return [
+            {
+              id: `library:${entry.url}`,
+              label: entry.title.trim() || entry.url,
+              group: 'Library',
+              icon: <FileText />,
+              keywords: `${entry.platform ?? ''} ${entry.url}`,
+              run: () => {
+                void navigate({
+                  to: '/$tool/$id',
+                  params: { tool: target.tool, id: target.id },
+                })
+              },
+            },
+          ]
+        })
+        .slice(0, 8),
     ],
     [library, navigate, openSettings],
   )

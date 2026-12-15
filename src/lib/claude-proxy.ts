@@ -9,7 +9,6 @@ export const CLAUDE_SNAPSHOT_PATH = '/api/claude-snapshot'
  * `http://username:password@p.webshare.io:80/`.
  */
 export const CLAUDE_PROXY_URL_ENV_NAME = 'CHATDUMP_CLAUDE_PROXY_URL'
-export const CLAUDE_PROXY_URL_ALIAS_ENV_NAME = 'CLAUDE_PROXY_URL'
 
 export interface ClaudeProxyOptions {
   env?: Record<string, string | undefined>
@@ -131,8 +130,7 @@ export async function handleClaudeSnapshotProxyRequest(
 export function getClaudeProxyUrl(
   env: Record<string, string | undefined> = process.env,
 ): string | null {
-  const raw =
-    env[CLAUDE_PROXY_URL_ENV_NAME] ?? env[CLAUDE_PROXY_URL_ALIAS_ENV_NAME]
+  const raw = env[CLAUDE_PROXY_URL_ENV_NAME]
 
   if (!raw || !raw.trim()) {
     return null
@@ -145,10 +143,7 @@ export function getClaudeProxyUrl(
 
     if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
       console.warn('[chatdump] Claude proxy URL has an unsupported protocol; ignoring', {
-        envVar:
-          env[CLAUDE_PROXY_URL_ENV_NAME] !== undefined
-            ? CLAUDE_PROXY_URL_ENV_NAME
-            : CLAUDE_PROXY_URL_ALIAS_ENV_NAME,
+        envVar: CLAUDE_PROXY_URL_ENV_NAME,
         protocol: parsed.protocol,
       })
       return null

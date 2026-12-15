@@ -336,8 +336,6 @@ export function ReaderTopBar({
         </div>
       </div>
 
-      {/* Selection bar when messages are ticked */}
-      {selectedCount > 0 ? null : null}
     </header>
   )
 }

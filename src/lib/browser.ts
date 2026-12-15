@@ -1,5 +1,6 @@
 import { createRequire } from 'node:module'
 import { getClaudeProxyUrl } from './claude-proxy'
+import { getErrorMessage } from './errors'
 import {
   extractClaudeConversationPayloads,
   isClaudeSnapshotResponseUrl,
@@ -601,14 +602,6 @@ function resolveModulePath(specifier: string): string | null {
   } catch {
     return null
   }
-}
-
-function getErrorMessage(cause: unknown): string {
-  if (cause instanceof Error) {
-    return cause.message
-  }
-
-  return String(cause)
 }
 
 function getSafeExecutablePath(path: string | null): string | null {

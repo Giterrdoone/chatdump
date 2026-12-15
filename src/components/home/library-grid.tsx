@@ -59,7 +59,12 @@ export function LibraryGrid({ entries }: { entries: LibraryEntry[] }) {
     }
   }
 
-  if (entries.length === 0) {
+  const entriesWithTargets = entries.flatMap((entry) => {
+    const target = toReaderParams(entry.url)
+    return target ? [{ entry, target }] : []
+  })
+
+  if (entriesWithTargets.length === 0) {
     return null
   }
 
@@ -71,7 +76,7 @@ export function LibraryGrid({ entries }: { entries: LibraryEntry[] }) {
             Library
           </h2>
           <span className="font-mono text-[0.65rem] text-ink-soft/70 tabular-nums">
-            {entries.length}
+            {entriesWithTargets.length}
           </span>
         </div>
         <button
@@ -85,18 +90,16 @@ export function LibraryGrid({ entries }: { entries: LibraryEntry[] }) {
       </div>
 
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
-        {entries.map((entry) => {
-          const target = toReaderParams(entry.url)
-          const platform = entry.platform ? PLATFORMS[entry.platform] : (target?.platform ?? null)
+        {entriesWithTargets.map(({ entry, target }) => {
+          const platform = entry.platform ? PLATFORMS[entry.platform] : target.platform
           const title = entry.title.trim() || displayUrl(entry.url)
-          const shortPath = target ? `/${target.tool}/${target.id}` : displayUrl(entry.url)
+          const shortPath = `/${target.tool}/${target.id}`
 
           return (
             <Link
               key={entry.url}
-              {...(target
-                ? { to: '/$tool/$id', params: { tool: target.tool, id: target.id } }
-                : { to: '/view', search: { u: entry.url } })}
+              to="/$tool/$id"
+              params={{ tool: target.tool, id: target.id }}
               className="group relative flex min-w-0 flex-col justify-between gap-3 rounded-xl border border-line bg-paper-elevated p-4 text-left shadow-2xs transition-[transform,border-color,box-shadow,background-color] duration-150 ease-snappy hover:-translate-y-0.5 hover:border-line-strong hover:bg-paper-raised hover:shadow-soft focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50"
             >
               <div className="flex items-center justify-between gap-2">

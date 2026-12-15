@@ -15,7 +15,7 @@ export const BLOCK_TAGS = new Set([
   'ul',
 ])
 
-export const STRUCTURED_PAYLOAD_HINT =
+const STRUCTURED_PAYLOAD_HINT =
   /("__NEXT_DATA__"|"loaderData"|"mapping"|"messages"|"conversation_id"|"serverResponse")|__NEXT_DATA__|__remixContext|__reactRouterDataRouter|__staticRouterHydrationData/
 
 export function asRecord(value: unknown): Record<string, unknown> | null {
@@ -135,8 +135,8 @@ export function isMeaningfulBlock(block: ContentBlock): boolean {
   }
 }
 
-export function cleanChatGptText(text: string): string {
-  return text.replace(/\ue200([a-z]+)\ue202([^\ue201]*?)\ue201/g, (match, type, content) => {
+function cleanChatGptText(text: string): string {
+  return text.replace(/\ue200([a-z]+)\ue202([^\ue201]*?)\ue201/g, (_, type, content) => {
     if (type === 'url') {
       const parts = content.split('\ue202')
       const linkText = parts[0] || ''

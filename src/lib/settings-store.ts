@@ -82,18 +82,12 @@ function load(): AppSettings {
           next.providers[p] = { ...DEFAULT_PROVIDERS[p], ...(v as ProviderSettings) }
         }
       }
-      // Legacy "webapp" route no longer lives in chat; fall back to a real model.
       if (isApiProvider(parsed.selectedProvider) && typeof parsed.selectedModel === 'string') {
         next.selectedProvider = parsed.selectedProvider
         next.selectedModel = parsed.selectedModel
       }
     }
-    const legacyGemini = window.sessionStorage.getItem(GEMINI_KEY_STORAGE)
-    next.geminiKey = window.localStorage.getItem(GEMINI_KEY_STORAGE) ?? legacyGemini ?? ''
-    if (legacyGemini) {
-      window.localStorage.setItem(GEMINI_KEY_STORAGE, legacyGemini)
-      window.sessionStorage.removeItem(GEMINI_KEY_STORAGE)
-    }
+    next.geminiKey = window.localStorage.getItem(GEMINI_KEY_STORAGE) ?? ''
     const localRaw = window.localStorage.getItem(LOCAL_MODELS_KEY)
     if (localRaw) {
       const parsed = JSON.parse(localRaw)
@@ -158,11 +152,4 @@ export function isLocalProvider(p: ChatProvider): p is LocalProvider {
 export function providerReady(s: AppSettings, p: ApiProvider): boolean {
   if (isLocalProvider(p)) return Boolean(s.providers[p].baseUrl.trim())
   return Boolean(s.providers[p].apiKey.trim())
-}
-
-export function anyChatProviderReady(s: AppSettings): boolean {
-  return (
-    CLOUD_PROVIDERS.some((p) => providerReady(s, p)) ||
-    s.localModels.length > 0
-  )
 }

@@ -1,6 +1,6 @@
 import { load } from 'cheerio'
 import type { BrowserExtractor, NormalizedConversation } from '../types'
-import { ChatdumpError } from '../errors'
+import { ChatdumpError, getErrorMessage } from '../errors'
 import { getDefaultConversationTitle } from '../url'
 import { extractDomConversation, extractPageTitle, mergeDomImagesIntoConversation } from './dom'
 import { extractConversationFromHtml, selectBestConversationFromPayloads } from './payloads'
@@ -14,7 +14,7 @@ export async function resolveBrowserFallback(
   return resolveBrowserFallbackResult(fallback, originalCause, originalCause.code)
 }
 
-export async function tryBrowserFallback(
+async function tryBrowserFallback(
   url: string,
   browserExtractor?: BrowserExtractor,
 ): Promise<
@@ -150,25 +150,12 @@ function getBrowserFallbackUnavailableMessage(): string {
 }
 
 function getFailureMessage(cause: unknown): string {
-  const message = getRawFailureMessage(cause)
-  const firstLine = message
+  const firstLine = getErrorMessage(cause)
     .split('\n')
     .map((line) => line.trim())
     .find((line) => line.length > 0)
 
   return firstLine ?? 'unknown browser error'
-}
-
-function getRawFailureMessage(cause: unknown): string {
-  if (cause instanceof ChatdumpError) {
-    return cause.message
-  }
-
-  if (cause instanceof Error) {
-    return cause.message
-  }
-
-  return 'unknown browser error'
 }
 
 function mergeBrowserDomImagesIntoConversation(

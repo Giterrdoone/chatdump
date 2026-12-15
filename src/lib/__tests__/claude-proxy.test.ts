@@ -30,19 +30,6 @@ describe('getClaudeProxyUrl', () => {
     )
   })
 
-  test('falls back to the CLAUDE_PROXY_URL alias', () => {
-    expect(getClaudeProxyUrl({ CLAUDE_PROXY_URL: PROXY_URL })).toBe(PROXY_URL)
-  })
-
-  test('prefers the primary env var over the alias', () => {
-    expect(
-      getClaudeProxyUrl({
-        CHATDUMP_CLAUDE_PROXY_URL: 'http://primary:pass@proxy.example:8080/',
-        CLAUDE_PROXY_URL: 'http://alias:pass@proxy.example:8080/',
-      }),
-    ).toBe('http://primary:pass@proxy.example:8080/')
-  })
-
   test('rejects invalid URLs and non-http protocols', () => {
     expect(getClaudeProxyUrl({ CHATDUMP_CLAUDE_PROXY_URL: 'not-a-url' })).toBeNull()
     expect(

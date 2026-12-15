@@ -1,3 +1,5 @@
+import { asRecord, readString, safeJsonParse } from './extract/utils'
+
 const CLAUDE_DEFAULT_AUTHOR = 'Claude'
 const CLAUDE_DEFAULT_TITLE = 'Shared Conversation'
 
@@ -264,20 +266,3 @@ function normalizeClaudeRole(sender: unknown): string {
   }
 }
 
-function asRecord(value: unknown): Record<string, unknown> | null {
-  return value && typeof value === 'object' && !Array.isArray(value)
-    ? (value as Record<string, unknown>)
-    : null
-}
-
-function readString(value: unknown): string | undefined {
-  return typeof value === 'string' && value.trim().length > 0 ? value.trim() : undefined
-}
-
-function safeJsonParse(text: string): unknown | null {
-  try {
-    return JSON.parse(text)
-  } catch {
-    return null
-  }
-}

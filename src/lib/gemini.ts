@@ -1,3 +1,5 @@
+import { normalizeTimestamp, readString, safeJsonParse } from './extract/utils'
+
 const GEMINI_CONVERSATION_RPC_ID = 'ujx1Bf'
 const GEMINI_DEFAULT_AUTHOR = 'Gemini'
 const GEMINI_DEFAULT_TITLE = 'Gemini Conversation'
@@ -322,18 +324,6 @@ function readPath(value: unknown, path: number[]): unknown {
   return current
 }
 
-function safeJsonParse(text: string): unknown | null {
-  try {
-    return JSON.parse(text)
-  } catch {
-    return null
-  }
-}
-
-function readString(value: unknown): string | undefined {
-  return typeof value === 'string' && value.trim().length > 0 ? value.trim() : undefined
-}
-
 function normalizeGeminiTimestamp(value: unknown): string | undefined {
   if (
     Array.isArray(value) &&
@@ -348,15 +338,5 @@ function normalizeGeminiTimestamp(value: unknown): string | undefined {
     return Number.isNaN(date.getTime()) ? undefined : date.toISOString()
   }
 
-  if (typeof value === 'number' && Number.isFinite(value)) {
-    const date = new Date(value * 1000)
-    return Number.isNaN(date.getTime()) ? undefined : date.toISOString()
-  }
-
-  if (typeof value === 'string' && value.trim()) {
-    const date = new Date(value)
-    return Number.isNaN(date.getTime()) ? value.trim() : date.toISOString()
-  }
-
-  return undefined
+  return normalizeTimestamp(value)
 }

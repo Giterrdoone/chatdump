@@ -1,8 +1,7 @@
 import { useSyncExternalStore } from 'react'
-import { detectPlatform, type PlatformId } from './platform'
+import type { PlatformId } from './platform'
 
 const LIBRARY_KEY = 'chatdump.library.v2'
-const LEGACY_RECENTS_KEY = 'chatdump.recent-urls.v1'
 const MAX_ENTRIES = 30
 
 export interface LibraryEntry {
@@ -23,32 +22,13 @@ function read(): LibraryEntry[] {
   if (cache) return cache
   try {
     const raw = window.localStorage.getItem(LIBRARY_KEY)
-    if (raw) {
-      const parsed = JSON.parse(raw)
-      cache = Array.isArray(parsed)
-        ? parsed.filter(
-            (e): e is LibraryEntry =>
-              e && typeof e.url === 'string' && typeof e.title === 'string',
-          )
-        : []
-      return cache
-    }
-    // Migrate v1 (plain URL list)
-    const legacy = window.localStorage.getItem(LEGACY_RECENTS_KEY)
-    const urls: unknown = legacy ? JSON.parse(legacy) : []
-    cache = Array.isArray(urls)
-      ? urls
-          .filter((u): u is string => typeof u === 'string')
-          .map((url, i) => ({
-            url,
-            title: '',
-            platform: detectPlatform(url)?.id ?? null,
-            messageCount: 0,
-            savedAt: Date.now() - i * 1000,
-          }))
+    const parsed = raw ? JSON.parse(raw) : []
+    cache = Array.isArray(parsed)
+      ? parsed.filter(
+          (e): e is LibraryEntry =>
+            e && typeof e.url === 'string' && typeof e.title === 'string',
+        )
       : []
-    write(cache)
-    window.localStorage.removeItem(LEGACY_RECENTS_KEY)
     return cache
   } catch {
     cache = []
@@ -64,10 +44,6 @@ function write(entries: LibraryEntry[]) {
     // ignore quota errors
   }
   listeners.forEach((l) => l())
-}
-
-export function getLibrary(): LibraryEntry[] {
-  return read()
 }
 
 export function saveToLibrary(entry: Omit<LibraryEntry, 'savedAt'>) {

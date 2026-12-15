@@ -1,3 +1,4 @@
+import { asRecord, normalizeTimestamp, readString, safeJsonParse } from './extract/utils'
 import type {
   MessageRole,
   NormalizedConversation,
@@ -229,36 +230,4 @@ function cleanMetaMarkdown(text: string): string {
     .trim()
 }
 
-function asRecord(value: unknown): Record<string, unknown> | null {
-  return value && typeof value === 'object' && !Array.isArray(value)
-    ? (value as Record<string, unknown>)
-    : null
-}
 
-function readString(value: unknown): string | undefined {
-  return typeof value === 'string' && value.trim().length > 0
-    ? value
-    : undefined
-}
-
-function normalizeTimestamp(value: unknown): string | undefined {
-  if (typeof value === 'number' && Number.isFinite(value)) {
-    const date = new Date(value * 1000)
-    return Number.isNaN(date.getTime()) ? undefined : date.toISOString()
-  }
-
-  if (typeof value === 'string' && value.trim()) {
-    const date = new Date(value)
-    return Number.isNaN(date.getTime()) ? value.trim() : date.toISOString()
-  }
-
-  return undefined
-}
-
-function safeJsonParse(text: string): unknown | null {
-  try {
-    return JSON.parse(text)
-  } catch {
-    return null
-  }
-}

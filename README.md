@@ -10,7 +10,7 @@ Paste a public share link, get back a readable Markdown transcript with syntax h
 
 ChatGPT, Claude, Gemini, Grok, and Meta AI.
 
-> **Note:** Claude share links may occasionally fail when the app is deployed on serverless infrastructure (Vercel, AWS Lambda). Claude's CDN applies bot-detection challenges to requests from datacenter IP ranges, which can block automated browser access. To route Claude snapshot API requests (and Claude browser fallback) through a paid/residential proxy, set `CHATDUMP_CLAUDE_PROXY_URL` to a full proxy URL (e.g. `http://username:password@p.webshare.io:80/`). Without a proxy, blocked conversions return an error.
+> **Note:** Claude share links may occasionally fail when the app is deployed on serverless infrastructure (Vercel, AWS Lambda). Claude's CDN applies bot-detection challenges to requests from datacenter IP ranges, which can block automated browser access. To route Claude snapshot API requests (and Claude browser fallback) through a paid/residential proxy, set `CHATDUMP_CLAUDE_PROXY_URL` to a full proxy URL (e.g. `http://username:password@p.webshare.io:80/`). Without a proxy, blocked conversions return an error. The legacy `CLAUDE_PROXY_URL` alias is no longer honored; use `CHATDUMP_CLAUDE_PROXY_URL`.
 
 ## Features
 
