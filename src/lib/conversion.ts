@@ -8,7 +8,7 @@ export interface ConversionResult {
 }
 
 export const convertShare = createServerFn({ method: 'POST' })
-  .inputValidator((data: { url: string }) => ({ url: String(data.url ?? '').trim() }))
+  .validator((data: { url: string }) => ({ url: String(data.url ?? '').trim() }))
   .handler(async ({ data }): Promise<ConversionResult> => {
     const { convertShareUrlToMarkdown } = await import('./extract')
     const { ChatdumpError } = await import('./errors')

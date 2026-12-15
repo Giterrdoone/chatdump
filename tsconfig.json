@@ -13,7 +13,6 @@
       "node",
       "bun-types"
     ],
-    "baseUrl": ".",
     "paths": {
       "@/*": ["./src/*"]
     }
