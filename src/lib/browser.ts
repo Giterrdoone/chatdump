@@ -5,10 +5,6 @@ import {
   isClaudeSnapshotResponseUrl,
 } from './claude'
 import {
-  extractCopilotConversationPayloads,
-  isCopilotShareConversationResponseUrl,
-} from './copilot'
-import {
   extractGeminiConversationPayloads,
   isGeminiConversationResponseUrl,
 } from './gemini'
@@ -181,7 +177,10 @@ async function extractConversationFromLaunchedBrowser(
       warnings.push(...(await maybeAcceptGeminiConsent(page, url)))
     }
 
-    await waitForProviderSignal(page, provider)
+    const payloadsReady = providerPayloadsPromise.then((payloads) =>
+      payloads.length > 0 ? true : new Promise<never>(() => {}),
+    )
+    await Promise.race([waitForProviderSignal(page, provider), payloadsReady])
 
     const pageResult = await snapshotPage(page)
     const providerPayloads = await providerPayloadsPromise
@@ -290,7 +289,9 @@ async function waitForProviderSignal(page: any, provider: ShareProvider) {
                   globalScope.__staticRouterHydrationData ||
                   (globalScope.__reactRouterDataRouter as { state?: unknown } | undefined)?.state ||
                   globalScope.__remixContext ||
-                  document.querySelector('[data-message-author-role]'),
+                  document.querySelector(
+                    '[data-message-author-role], #__WEB_MOBILE_DATA__, #octane-conversation-transcript',
+                  ),
               )
             }
 
@@ -309,44 +310,12 @@ async function waitForProviderPayloads(
   switch (provider) {
     case 'claude':
       return waitForClaudeSnapshotPayloads(page, url)
-    case 'copilot':
-      return waitForCopilotConversationPayloads(page, url)
     case 'gemini':
       return waitForGeminiConversationPayloads(page, url)
     case 'grok':
       return waitForGrokConversationPayloads(page, url)
     default:
       return []
-  }
-}
-
-async function waitForCopilotConversationPayloads(
-  page: any,
-  url: string,
-): Promise<unknown[]> {
-  try {
-    const response = await page.waitForResponse(
-      (candidate: any) => isCopilotShareConversationResponseUrl(candidate.url()),
-      {
-        timeout: BROWSER_NAVIGATION_TIMEOUT_MS,
-      },
-    )
-    const responseText = await response.text()
-    const payloads = extractCopilotConversationPayloads(responseText)
-
-    logInfo('Captured Copilot share payload', {
-      payloadCount: payloads.length,
-      responseUrl: response.url(),
-      url,
-    })
-
-    return payloads
-  } catch (cause) {
-    logWarn('Copilot share payload capture did not complete', {
-      error: getErrorMessage(cause),
-      url,
-    })
-    return []
   }
 }
 
@@ -487,9 +456,20 @@ async function snapshotPage(page: any): Promise<BrowserExtractResult> {
       | { loaderData?: unknown }
       | undefined
 
+    const webMobileDataEl = document.querySelector('#__WEB_MOBILE_DATA__')
+    let webMobileData: unknown = null
+    if (webMobileDataEl?.textContent) {
+      try {
+        webMobileData = JSON.parse(webMobileDataEl.textContent)
+      } catch {
+        webMobileData = null
+      }
+    }
+
     return {
       html: document.documentElement.outerHTML,
       payloads: [
+        webMobileData,
         globalScope.__NEXT_DATA__,
         staticRouterData,
         staticRouterData?.loaderData,

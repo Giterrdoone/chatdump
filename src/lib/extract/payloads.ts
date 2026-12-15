@@ -118,20 +118,24 @@ function selectBestConversationFromCandidates(
 
 function collectFastStructuredPayloads($: CheerioAPI): unknown[] {
   const payloads: unknown[] = []
-  const nextDataText = $('#__NEXT_DATA__').first().html()?.trim() ?? ''
 
-  if (nextDataText) {
-    const parsed = safeJsonParse(nextDataText)
+  for (const selector of ['#__NEXT_DATA__', '#__WEB_MOBILE_DATA__']) {
+    const jsonText = $(selector).first().html()?.trim() ?? ''
 
-    if (parsed !== null) {
-      payloads.push(parsed)
+    if (jsonText) {
+      const parsed = safeJsonParse(jsonText)
+
+      if (parsed !== null) {
+        payloads.push(parsed)
+      }
     }
   }
 
   $('script').each((_, element) => {
     const script = $(element)
+    const id = script.attr('id')
 
-    if (script.attr('id') === '__NEXT_DATA__') {
+    if (id === '__NEXT_DATA__' || id === '__WEB_MOBILE_DATA__') {
       return
     }
 

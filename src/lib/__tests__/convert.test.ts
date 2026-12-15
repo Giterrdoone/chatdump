@@ -804,4 +804,50 @@ describe('renderConversationToMarkdown', () => {
       '[Attachment: notes.txt](https://grok.com/downloads/notes.txt)',
     )
   })
+
+  test('extracts ChatGPT Octane __WEB_MOBILE_DATA__ payload with string message content', () => {
+    const octaneHtml = `<!doctype html>
+      <html>
+        <head>
+          <title>Applying Through Etudes France</title>
+          <meta property="og:title" content="Check out this chat" />
+        </head>
+        <body>
+          <script type="application/json" id="__WEB_MOBILE_DATA__">${JSON.stringify({
+            conversation: {
+              title: 'Applying Through Etudes France',
+              messages: [
+                {
+                  id: 'msg-1',
+                  role: 'user',
+                  content: 'Help me draft a motivation letter.',
+                },
+                {
+                  id: 'msg-2',
+                  role: 'assistant',
+                  content: 'Here is a **structured** draft.',
+                },
+              ],
+            },
+          })}</script>
+        </body>
+      </html>`
+
+    const { conversation, warnings } = extractConversationFromHtml(
+      octaneHtml,
+      'https://chatgpt.com/share/6b207c23-1384-83ea-8b58-a0b2a84d6665',
+    )
+
+    expect(warnings).toEqual([])
+    expect(conversation.title).toBe('Applying Through Etudes France')
+    expect(conversation.messages).toHaveLength(2)
+    expect(conversation.messages[0]?.role).toBe('user')
+    expect(conversation.messages[0]?.blocks).toEqual([
+      { kind: 'text', text: 'Help me draft a motivation letter.' },
+    ])
+    expect(conversation.messages[1]?.role).toBe('assistant')
+    expect(conversation.messages[1]?.blocks).toEqual([
+      { kind: 'text', text: 'Here is a **structured** draft.' },
+    ])
+  })
 })

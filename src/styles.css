@@ -215,7 +215,7 @@ html {
 body {
   margin: 0;
   min-height: 100svh;
-  overflow-x: hidden;
+  overflow-x: clip;
   position: relative;
   background-image: radial-gradient(ellipse 70% 35% at 50% -5%, rgba(79, 70, 229, 0.05), transparent 70%);
 }
@@ -275,11 +275,9 @@ body {
   background: var(--paper-raised);
   border: 1px solid var(--line);
   border-radius: 0.75rem;
-  min-height: 0;
-  overflow: auto;
-  overscroll-behavior: contain;
+  min-width: 0;
+  overflow-x: auto;
   padding: 1.5rem;
-  scrollbar-gutter: stable both-edges;
 }
 
 .output-surface:focus-visible {

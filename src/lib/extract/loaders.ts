@@ -4,7 +4,6 @@ import { ChatdumpError } from '../errors'
 import { getDefaultConversationTitle } from '../url'
 import { createClaudeSnapshotApiUrl, extractClaudeConversationPayloads } from '../claude'
 import { handleClaudeSnapshotProxyRequest } from '../claude-proxy'
-import { createCopilotShareConversationApiUrl, extractCopilotConversationPayloads } from '../copilot'
 import { createGrokShareConversationApiUrl, extractGrokConversationPayloads } from '../grok'
 import { extractMetaConversationPayloads, normalizeMetaConversation } from '../meta'
 import { resolveBrowserFallback } from './browser'
@@ -75,10 +74,6 @@ export async function loadShareConversation(
       enableBrowserFallback: options.enableBrowserFallback,
       fetchImpl: options.fetchImpl,
     })
-  }
-
-  if (options.provider === 'copilot') {
-    return loadCopilotShareConversation(url, options.fetchImpl)
   }
 
   if (options.provider === 'meta') {
@@ -318,56 +313,6 @@ async function loadGrokShareConversation(
     })
 
     return resolveBrowserFallback(url.toString(), options.browserExtractor, error)
-  }
-
-  return {
-    conversation,
-    warnings: [],
-  }
-}
-
-async function loadCopilotShareConversation(
-  url: URL,
-  fetchImpl: FetchImpl,
-): Promise<{ conversation: NormalizedConversation; warnings: string[] }> {
-  const apiUrl = createCopilotShareConversationApiUrl(url)
-  let response: Response
-
-  try {
-    response = await fetchImpl(apiUrl.toString(), {
-      headers: {
-        accept: 'application/json,text/plain;q=0.9,*/*;q=0.8',
-        'user-agent': 'chatdump/0.1',
-      },
-      redirect: 'follow',
-      signal: AbortSignal.timeout(15_000),
-    })
-  } catch (cause) {
-    throw new ChatdumpError(
-      'FETCH_FAILED',
-      `failed to fetch Copilot share payload: ${cause instanceof Error ? cause.message : 'network error'}`,
-    )
-  }
-
-  if (!response.ok) {
-    throw new ChatdumpError(
-      'FETCH_FAILED',
-      `failed to fetch Copilot share payload: HTTP ${response.status}`,
-    )
-  }
-
-  const responseText = await response.text()
-  const conversation = selectBestConversationFromPayloads(
-    extractCopilotConversationPayloads(responseText),
-    url.toString(),
-    getDefaultConversationTitle(url.toString()),
-  )
-
-  if (!conversation) {
-    throw new ChatdumpError(
-      'EXTRACT_FAILED',
-      'could not extract conversation data from Copilot share payload',
-    )
   }
 
   return {

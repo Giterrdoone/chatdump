@@ -12,6 +12,10 @@ import {
   isPrivateProviderHealthRequest,
 } from './src/lib/provider-health'
 import {
+  handleSummarizeRequest,
+  isSummarizeRequest,
+} from './src/lib/summarize'
+import {
   createRateLimiter,
   forbiddenResponse,
   getClientIp,
@@ -26,6 +30,7 @@ const chatProxyLimiter = createRateLimiter({ max: 30, windowMs: 60_000 })
 const snapshotLimiter = createRateLimiter({ max: 30, windowMs: 60_000 })
 const serverFnLimiter = createRateLimiter({ max: 120, windowMs: 60_000 })
 const healthLimiter = createRateLimiter({ max: 60, windowMs: 60_000 })
+const summarizeLimiter = createRateLimiter({ max: 30, windowMs: 60_000 })
 
 function guardEndpoint(
   request: Request,
@@ -82,6 +87,15 @@ export default createServerEntry({
       })
       if (blocked) return blocked
       return handlePrivateProviderHealthRequest(request)
+    }
+
+    if (isSummarizeRequest(request)) {
+      const blocked = guardEndpoint(request, summarizeLimiter, {
+        checkOrigin: true,
+        name: 'summarize',
+      })
+      if (blocked) return blocked
+      return handleSummarizeRequest(request)
     }
 
     if (new URL(request.url).pathname.startsWith('/_serverFn/')) {

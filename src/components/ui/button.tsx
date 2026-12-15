@@ -21,7 +21,7 @@ const buttonVariants = cva(
         // ── Design system variants ──────────────────────────────────────────
         // Primary CTA: accent background, white text — the main action button
         primary:
-          "bg-accent text-white border-accent/20 hover:bg-accent-hover active:bg-accent-hover focus-visible:ring-accent/30 font-semibold shadow-sm",
+          "bg-[#4f46e5] text-white border-indigo-500/30 hover:bg-[#4338ca] active:bg-[#3730a3] focus-visible:ring-accent/30 font-semibold shadow-sm",
         // Secondary: outlined paper surface — lower emphasis actions
         "secondary-outline":
           "border-line bg-paper-elevated text-ink hover:bg-paper-raised hover:border-line-strong focus-visible:ring-accent/20",

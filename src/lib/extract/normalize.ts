@@ -179,6 +179,10 @@ function extractMessageBlocks(message: Record<string, unknown>): ContentBlock[] 
   const blocks: ContentBlock[] = []
   const content = asRecord(message.content) ?? asRecord(message.message)
 
+  if (typeof message.content === 'string') {
+    blocks.push(textBlock(message.content))
+  }
+
   if (typeof message.text === 'string') {
     blocks.push(textBlock(message.text))
   }

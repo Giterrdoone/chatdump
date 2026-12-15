@@ -47,8 +47,7 @@ describe('handlePrivateProviderHealthRequest', () => {
       [PROVIDER_HEALTH_TOKEN_ENV_NAME]: 'top-secret',
       [PROVIDER_HEALTH_URL_ENV_NAMES.chatgpt]: 'https://chatgpt.com/share/example',
       [PROVIDER_HEALTH_URL_ENV_NAMES.claude]: 'https://claude.ai/share/example',
-      [PROVIDER_HEALTH_URL_ENV_NAMES.copilot]:
-        'https://copilot.microsoft.com/shares/example',
+      [PROVIDER_HEALTH_URL_ENV_NAMES.gemini]: 'https://gemini.google.com/share/example',
     }
     const request = new Request(healthUrl, {
       headers: {
@@ -60,7 +59,6 @@ describe('handlePrivateProviderHealthRequest', () => {
       provider:
         | 'chatgpt'
         | 'claude'
-        | 'copilot'
         | 'gemini'
         | 'grok'
         | 'meta',
@@ -92,7 +90,6 @@ describe('handlePrivateProviderHealthRequest', () => {
     expect(firstBody.requestedProviders).toEqual([
       'chatgpt',
       'claude',
-      'copilot',
       'gemini',
       'grok',
       'meta',
@@ -101,8 +98,7 @@ describe('handlePrivateProviderHealthRequest', () => {
     expect(firstBody.providers.chatgpt.warningCount).toBe(1)
     expect(firstBody.providers.claude.status).toBe('failing')
     expect(firstBody.providers.claude.error).toContain('blocked by upstream challenge')
-    expect(firstBody.providers.copilot.status).toBe('passing')
-    expect(firstBody.providers.gemini.status).toBe('unconfigured')
+    expect(firstBody.providers.gemini.status).toBe('passing')
     expect(firstBody.providers.grok.status).toBe('unconfigured')
     expect(firstBody.providers.meta.status).toBe('unconfigured')
     expect(probeCalls).toBe(3)

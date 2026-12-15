@@ -24,8 +24,6 @@ function buildPromptUrl(providerId: string, prompt: string): string {
       return `https://chatgpt.com/?prompt=${encoded}`
     case 'claude':
       return `https://claude.ai/new?q=${encoded}`
-    case 'copilot':
-      return `https://copilot.microsoft.com/?prompt=${encoded}`
     case 'gemini':
       return `https://gemini.google.com/?prompt=${encoded}`
     case 'grok':
@@ -43,8 +41,6 @@ function getBaseProviderUrl(providerId: string): string {
       return 'https://chatgpt.com/'
     case 'claude':
       return 'https://claude.ai/new'
-    case 'copilot':
-      return 'https://copilot.microsoft.com/'
     case 'gemini':
       return 'https://gemini.google.com/'
     case 'grok':
@@ -177,13 +173,15 @@ export function ShareDropdown({
         ref={buttonRef}
         type="button"
         onClick={() => onOpenChange(!isOpen)}
-        className="inline-flex items-center gap-1.5 rounded-md border border-line-strong bg-paper-elevated px-4 py-[0.35rem] pl-[0.9rem] text-ink shadow-soft transition-colors hover:bg-paper-raised max-[500px]:min-h-[2.8rem] max-[500px]:px-[0.75rem] max-[500px]:pl-[0.7rem] max-[720px]:min-h-[3.15rem] max-[720px]:px-[0.95rem] max-[720px]:pl-[0.85rem]"
+        aria-label="Open in AI"
+        title="Copy context and open in ChatGPT, Claude, Gemini, etc."
+        className="inline-flex h-8 items-center gap-1.5 rounded-md border border-line bg-paper px-2.5 font-sans text-xs font-medium text-ink-soft hover:bg-paper-raised hover:text-ink hover:border-line-strong active:scale-[0.97] transition-[transform,background-color,border-color,color] duration-150 ease-out"
         aria-expanded={isOpen}
-        aria-haspopup="true"
+        aria-haspopup="dialog"
       >
         <svg
           aria-hidden="true"
-          className="h-[1.05rem] w-[1.05rem]"
+          className="h-3.5 w-3.5 shrink-0"
           viewBox="0 0 24 24"
         >
           <path
@@ -191,10 +189,10 @@ export function ShareDropdown({
             className="fill-none stroke-current stroke-[1.8] stroke-linecap-round stroke-linejoin-round"
           />
         </svg>
-        <span className="max-[720px]:hidden">Share</span>
+        <span className="hidden sm:inline">Open in AI</span>
         <svg
           aria-hidden="true"
-          className="h-3 w-3 text-ink-soft transition-transform max-[720px]:hidden"
+          className="h-3 w-3 text-ink-soft transition-transform duration-150 ease-out"
           viewBox="0 0 24 24"
           style={{ transform: isOpen ? 'rotate(180deg)' : undefined }}
         >
@@ -219,8 +217,8 @@ export function ShareDropdown({
             aria-modal="true"
           >
             <div className="mb-4 flex items-center justify-between pb-4 border-b border-border-contrast">
-              <span className="text-sm font-extrabold uppercase tracking-wider text-ink">
-                Share Conversation Context
+              <span className="text-sm font-bold tracking-tight text-ink">
+                Open in Another AI
               </span>
               <button
                 type="button"
@@ -294,9 +292,21 @@ export function ShareDropdown({
                   : 'Copy Context Prompt to Clipboard'}
             </button>
 
-            <span className="mb-2.5 block text-[0.7rem] font-mono font-bold uppercase tracking-wider text-ink-soft">
-              Select platform to open
-            </span>
+            <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2">
+              <span className="text-[0.7rem] font-mono font-bold uppercase tracking-wider text-ink-soft">
+                Select platform to open
+              </span>
+              <span
+                className={cn(
+                  "text-[0.72rem]",
+                  isTooLong ? "text-amber-600 dark:text-amber-400 font-medium" : "text-ink-muted",
+                )}
+              >
+                {isTooLong
+                  ? 'Prompts >1k chars must be manually pasted after opening.'
+                  : 'Automatically injects conversation context into input.'}
+              </span>
+            </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
               {shareProviders.map((provider) => {
@@ -314,9 +324,6 @@ export function ShareDropdown({
                 } else if (provider.id === 'gemini') {
                   brandColorClass = 'hover:border-indigo-500/50 border-border-contrast bg-paper-solid-elevated'
                   brandBadge = 'bg-indigo-500/10 text-indigo-700 dark:text-indigo-400 border-indigo-500/30'
-                } else if (provider.id === 'copilot') {
-                  brandColorClass = 'hover:border-cyan-500/50 border-border-contrast bg-paper-solid-elevated'
-                  brandBadge = 'bg-cyan-500/10 text-cyan-700 dark:text-cyan-400 border-cyan-500/30'
                 } else if (provider.id === 'grok') {
                   brandColorClass = 'hover:border-neutral-900/50 dark:hover:border-white/50 border-border-contrast bg-paper-solid-elevated'
                   brandBadge = 'bg-neutral-900 text-white dark:bg-white dark:text-black border-neutral-900 dark:border-white'
@@ -333,7 +340,7 @@ export function ShareDropdown({
                       brandColorClass
                     )}
                   >
-                    <div className="flex items-center gap-2.5 mb-2">
+                    <div className="flex items-center gap-2.5 mb-3">
                       <img
                         src={provider.faviconUrl}
                         alt=""
@@ -344,13 +351,6 @@ export function ShareDropdown({
                       />
                       <span className="font-bold text-sm text-ink">{provider.name}</span>
                     </div>
-
-                    <p className="text-[0.68rem] text-ink-muted leading-relaxed mb-3">
-                      {isTooLong 
-                        ? 'Prompts >1k chars must be manually pasted after opening.'
-                        : 'Automatically injects conversation context into input.'
-                      }
-                    </p>
 
                     <button
                       type="button"

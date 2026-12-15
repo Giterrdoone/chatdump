@@ -21,6 +21,7 @@ import {
   ClipboardList,
   Eye,
   MessageSquare,
+  Sparkles,
   Trash2,
   User,
   Bot,
@@ -28,6 +29,7 @@ import {
   X,
 } from "lucide-react";
 import { Button } from "../components/ui/button";
+import { AiSummaryPanel } from "../components/ui/ai-summary-panel";
 import { ChatContinuation } from "../components/ui/chat-continuation";
 import { ShareDropdown } from "../components/ui/share-dropdown";
 import { cn } from "../lib/cn";
@@ -164,6 +166,10 @@ function CodeBlock({
 } & React.HTMLAttributes<HTMLPreElement>) {
   const [copied, setCopied] = useState(false);
   const timerRef = useRef<number | undefined>(undefined);
+
+  useEffect(() => {
+    return () => window.clearTimeout(timerRef.current);
+  }, []);
 
   async function handleCopy(e: React.MouseEvent) {
     e.stopPropagation();
@@ -315,7 +321,7 @@ const useCases = [
     id: 3,
     title: "Works with any AI platform",
     description:
-      "One tool for ChatGPT, Claude, Copilot, Gemini, and Grok. No need to switch between different export methods.",
+      "One tool for ChatGPT, Claude, Gemini, Grok, and Meta AI. No need to switch between different export methods.",
   },
 ];
 
@@ -393,7 +399,19 @@ function readPersistedHomeState(): PersistedHomeState | null {
           (warning: unknown): warning is string => typeof warning === "string",
         )
       : [];
-    const conversation = parsedState.conversation || null;
+    const rawConversation = parsedState.conversation;
+    const conversation =
+      rawConversation &&
+      typeof rawConversation === "object" &&
+      Array.isArray(rawConversation.messages) &&
+      rawConversation.messages.every(
+        (m: unknown) =>
+          typeof m === "object" &&
+          m !== null &&
+          Array.isArray((m as { blocks?: unknown }).blocks),
+      )
+        ? rawConversation
+        : null;
 
     if (
       !url &&
@@ -462,7 +480,7 @@ const convertShare = createServerFn({ method: "POST" })
             throw new Error("That doesn't look like a valid URL.");
           case "UNSUPPORTED_URL":
             throw new Error(
-              "That link isn't supported. Try a ChatGPT, Claude, Copilot, Gemini, or Grok share link.",
+              "That link isn't supported. Try a ChatGPT, Claude, Gemini, Grok, or Meta AI share link.",
             );
           case "FETCH_FAILED":
             throw new Error(
@@ -507,18 +525,9 @@ function detectPlatform(urlStr: string) {
       };
     }
     if (
-      hostname.includes("copilot.microsoft.com") ||
-      hostname.includes("bing.com")
+      hostname.includes("gemini.google.com") ||
+      (hostname === "g.co" && parsed.pathname.startsWith("/gemini/share"))
     ) {
-      return {
-        id: "copilot",
-        name: "Copilot",
-        color: "border-cyan-500/30 text-cyan-600 dark:text-cyan-400",
-        logo: "Copilot",
-        bg: "bg-cyan-500/10",
-      };
-    }
-    if (hostname.includes("gemini.google.com")) {
       return {
         id: "gemini",
         name: "Gemini",
@@ -573,10 +582,12 @@ function Home() {
   const [recentUrls, setRecentUrls] = useState<string[]>([]);
   const [isWhyModalOpen, setIsWhyModalOpen] = useState(false);
   const [continuationOpen, setContinuationOpen] = useState(false);
+  const [summaryOpen, setSummaryOpen] = useState(false);
   const [isShareDropdownOpen, setIsShareDropdownOpen] = useState(false);
   const urlInputRef = useRef<HTMLInputElement | null>(null);
   const outputSectionRef = useRef<HTMLElement | null>(null);
   const outputBodyRef = useRef<HTMLElement | null>(null);
+  const continuationRef = useRef<HTMLDivElement | null>(null);
   const nextToastIdRef = useRef(0);
   const toastTimeoutsRef = useRef(new Map<number, number>());
   const previousFeedbackRef = useRef<{
@@ -590,7 +601,11 @@ function Home() {
   const processedMarkdown = useMemo(() => {
     if (!conversation) return markdown;
 
-    return renderConversationToMarkdown(conversation);
+    try {
+      return renderConversationToMarkdown(conversation);
+    } catch {
+      return markdown;
+    }
   }, [conversation, markdown]);
 
   const deferredMarkdown = useDeferredValue(processedMarkdown);
@@ -645,19 +660,23 @@ function Home() {
     toastTimeoutsRef.current.set(id, timeoutId);
   }
 
-  function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
-    event.preventDefault();
+  function runConversion(targetUrl: string) {
+    if (isPending) {
+      return;
+    }
+    const trimmedUrl = targetUrl.trim();
+    if (!trimmedUrl) {
+      return;
+    }
     setIsPending(true);
     setError(null);
     setCopyState("idle");
     clearToasts();
-    addRecentUrl(url);
-    setRecentUrls(getRecentUrls());
 
     startTransition(() => {
       convertShare({
         data: {
-          url,
+          url: trimmedUrl,
         },
       })
         .then((result) => {
@@ -671,6 +690,8 @@ function Home() {
             );
           }
 
+          addRecentUrl(trimmedUrl);
+          setRecentUrls(getRecentUrls());
           setMarkdown(result.markdown);
           if (result.conversation) {
             setConversation(result.conversation);
@@ -689,6 +710,11 @@ function Home() {
     });
   }
 
+  function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    runConversion(url);
+  }
+
   function handleRemoveRecentUrl(urlToRemove: string, event: React.MouseEvent) {
     event.stopPropagation();
     removeRecentUrl(urlToRemove);
@@ -698,7 +724,7 @@ function Home() {
 
   function handleSelectRecentUrl(recentUrl: string) {
     setUrl(recentUrl);
-    urlInputRef.current?.focus();
+    runConversion(recentUrl);
   }
 
   function handleEditUrl() {
@@ -708,6 +734,8 @@ function Home() {
     setError(null);
     setOutputMode("preview");
     setCopyState("idle");
+    setSummaryOpen(false);
+    setContinuationOpen(false);
     clearToasts();
     previousFeedbackRef.current = {
       error: null,
@@ -761,14 +789,17 @@ function Home() {
 
   function handleLogoClick() {
     if (typeof window === "undefined") return;
-    localStorage.removeItem("chatdump.home-state.v1");
-    localStorage.removeItem("chatdump.recent-urls.v1");
+    clearPersistedHomeState();
+    window.localStorage.removeItem(RECENT_URLS_KEY);
+    setRecentUrls([]);
     setUrl("");
     setMarkdown("");
     setConversation(null);
     setWarnings([]);
     setOutputMode("preview");
     setError(null);
+    setSummaryOpen(false);
+    setContinuationOpen(false);
     urlInputRef.current?.focus();
   }
 
@@ -947,6 +978,9 @@ function Home() {
       {isWhyModalOpen && (
         <div
           className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/40 p-4 backdrop-blur-sm"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="why-modal-title"
           onClick={() => setIsWhyModalOpen(false)}
         >
           <div
@@ -954,11 +988,12 @@ function Home() {
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex items-center justify-between pb-5 border-b border-line">
-              <h2 className="text-[1.05rem] font-bold text-ink">
+              <h2 id="why-modal-title" className="text-[1.05rem] font-bold text-ink">
                 Why use chatdump?
               </h2>
               <button
                 type="button"
+                aria-label="Close dialog"
                 onClick={() => setIsWhyModalOpen(false)}
                 className="inline-flex h-8 w-8 items-center justify-center rounded-md border border-line bg-paper/50 text-ink-soft hover:text-ink transition-colors"
               >
@@ -989,7 +1024,7 @@ function Home() {
       )}
 
       <div className="mx-auto grid max-w-[1380px] gap-6">
-        <header className="sticky top-0 z-30 -mx-1 border-b border-line bg-paper/80 px-1 py-2 backdrop-blur-xl flex items-center justify-between gap-4">
+        <header className="border-b border-line px-1 py-2 flex items-center justify-between gap-4">
           <button
             type="button"
             onClick={handleLogoClick}
@@ -1033,7 +1068,7 @@ function Home() {
                       .
                     </h1>
                     <p className="text-[0.95rem] leading-[1.6] text-ink-muted mb-6">
-                      Paste a supported ChatGPT, Claude, Copilot, Gemini, Grok,
+                      Paste a supported ChatGPT, Claude, Gemini, Grok,
                       or Meta AI share URL to extract and export clean,
                       structured Markdown.
                     </p>
@@ -1087,7 +1122,7 @@ function Home() {
                         onChange={(event) => setUrl(event.target.value)}
                       />
                       <Button
-                        disabled={isPending}
+                        disabled={isPending || !url.trim()}
                         type="submit"
                         variant="primary"
                         className="min-h-10 px-4 py-1.5 rounded-md"
@@ -1145,8 +1180,16 @@ function Home() {
                           return (
                             <div
                               key={recentUrl}
+                              role="button"
+                              tabIndex={0}
                               onClick={() => handleSelectRecentUrl(recentUrl)}
-                              className="group relative flex min-w-0 flex-col gap-1 p-2.5 rounded-md border border-line bg-paper/50 hover:bg-paper-raised cursor-pointer transition-[background-color,border-color] hover:border-accent/30"
+                              onKeyDown={(e) => {
+                                if (e.key === "Enter" || e.key === " ") {
+                                  e.preventDefault();
+                                  handleSelectRecentUrl(recentUrl);
+                                }
+                              }}
+                              className="group relative flex min-w-0 flex-col gap-1 p-2.5 rounded-md border border-line bg-paper/50 hover:bg-paper-raised cursor-pointer transition-[background-color,border-color] hover:border-accent/30 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50"
                             >
                               <div className="flex items-center justify-between gap-2">
                                 <span
@@ -1160,10 +1203,11 @@ function Home() {
                                 </span>
                                 <button
                                   type="button"
+                                  aria-label={`Remove ${recentUrl} from history`}
                                   onClick={(e) =>
                                     handleRemoveRecentUrl(recentUrl, e)
                                   }
-                                  className="text-xs text-ink-soft hover:text-ink opacity-0 group-hover:opacity-100 transition-opacity p-0.5"
+                                  className="text-xs text-ink-soft hover:text-ink opacity-70 sm:opacity-0 sm:group-hover:opacity-100 focus-visible:opacity-100 transition-opacity p-0.5"
                                   title="Remove from history"
                                 >
                                   ×
@@ -1214,7 +1258,7 @@ function Home() {
                   </h3>
                   <p className="text-[0.82rem] leading-relaxed text-ink-muted">
                     Seamlessly transition to a different model (ChatGPT, Claude,
-                    Gemini, Copilot, Grok, Meta AI) with one-click share
+                    Gemini, Grok, Meta AI) with one-click share
                     context.
                   </p>
                 </div>
@@ -1258,80 +1302,156 @@ function Home() {
           {hasResult ? (
             <div className="grid gap-6 animate-fade-in">
               <div className="grid grid-cols-1 gap-6 items-start">
-                {/* Left Column: Exported Chat Content (Occupies 8/12 or 9/12 cols) */}
                 <section
-                  className="panel-shell flex flex-col min-h-[480px] max-h-[calc(100vh-12rem)] p-4 gap-4 scroll-mt-20"
+                  className="panel-shell !overflow-visible flex flex-col min-h-[420px] p-4 gap-4 scroll-mt-4"
                   ref={outputSectionRef}
                 >
                   {/* Sticky floating toolbar */}
-                  <div className="sticky top-0 z-10 flex flex-col md:flex-row md:items-center justify-between gap-3 bg-paper-elevated/85 backdrop-blur-md border border-line p-3 rounded-lg shadow-sm">
-                    <div className="flex items-center gap-2.5">
+                  <div className="sticky top-2 z-20 flex flex-wrap items-center justify-between gap-2.5 bg-paper-elevated/95 backdrop-blur-md border border-line p-2.5 sm:p-3 rounded-lg shadow-sm">
+                    <div className="flex items-center gap-2">
                       <button
+                        type="button"
                         onClick={handleEditUrl}
-                        className="inline-flex h-8 items-center gap-1.5 rounded-md border border-line bg-paper px-2.5 font-sans text-xs font-medium text-ink-soft hover:bg-paper-raised hover:text-ink hover:border-line-strong active:scale-[0.97] transition-[transform,background-color,border-color,color] duration-150 ease-snappy"
+                        className="inline-flex h-8 items-center gap-1.5 rounded-md border border-line bg-paper px-2.5 font-sans text-xs font-medium text-ink-soft hover:bg-paper-raised hover:text-ink hover:border-line-strong active:scale-[0.97] transition-[transform,background-color,border-color,color] duration-150 ease-out"
                         aria-label="Back to converter"
                       >
                         <ArrowLeft aria-hidden="true" className="h-3.5 w-3.5" />
-                        Back
+                        <span>Back</span>
                       </button>
 
-                      <span className="text-[0.68rem] font-mono px-2 py-0.5 rounded-md bg-paper-inset text-ink-soft border border-line select-none">
+                      {platform ? (
+                        <span
+                          className={cn(
+                            "hidden sm:inline-flex items-center gap-1 text-[0.65rem] font-mono font-bold uppercase px-2 py-0.5 rounded-md border",
+                            platform.bg,
+                            platform.color,
+                          )}
+                        >
+                          {platform.name}
+                        </span>
+                      ) : null}
+
+                      <span className="text-[0.68rem] font-mono tabular-nums px-2 py-0.5 rounded-md bg-paper-inset text-ink-soft border border-line select-none">
                         {lineCount} L • {characterCount.toLocaleString()} C
                       </span>
                     </div>
 
-                    {/* View toggle: rendered preview ↔ markdown source */}
-                    <button
-                      type="button"
-                      onClick={() =>
-                        setOutputMode(isRenderedPreview ? "markdown" : "preview")
-                      }
-                      aria-label={
-                        isRenderedPreview
-                          ? "Show markdown source"
-                          : "Show rendered preview"
-                      }
-                      title={
-                        isRenderedPreview
-                          ? "Show markdown source"
-                          : "Show rendered preview"
-                      }
-                      className="inline-flex h-8 items-center gap-1.5 rounded-md border border-line bg-paper px-2.5 font-sans text-xs font-medium text-ink-soft hover:bg-paper-raised hover:text-ink hover:border-line-strong active:scale-[0.97] transition-[transform,background-color,border-color,color] duration-150 ease-snappy"
+                    {/* Segmented View Switcher: Preview | Source */}
+                    <div
+                      role="group"
+                      aria-label="Output view mode"
+                      className="inline-flex items-center rounded-md border border-line bg-paper-inset p-0.5"
                     >
-                      {isRenderedPreview ? (
-                        <Code aria-hidden="true" className="h-3.5 w-3.5" />
-                      ) : (
+                      <button
+                        type="button"
+                        onClick={() => setOutputMode("preview")}
+                        aria-pressed={isRenderedPreview}
+                        aria-label="Show rendered preview"
+                        className={cn(
+                          "inline-flex h-7 items-center gap-1.5 rounded-[5px] px-2.5 font-sans text-xs font-medium transition-[background-color,color,box-shadow] duration-150 ease-out",
+                          isRenderedPreview
+                            ? "bg-paper-elevated text-ink shadow-2xs"
+                            : "text-ink-soft hover:text-ink",
+                        )}
+                      >
                         <Eye aria-hidden="true" className="h-3.5 w-3.5" />
-                      )}
-                      {isRenderedPreview ? "Source" : "Preview"}
-                    </button>
+                        <span>Preview</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setOutputMode("markdown")}
+                        aria-pressed={!isRenderedPreview}
+                        aria-label="Show markdown source"
+                        className={cn(
+                          "inline-flex h-7 items-center gap-1.5 rounded-[5px] px-2.5 font-sans text-xs font-medium transition-[background-color,color,box-shadow] duration-150 ease-out",
+                          !isRenderedPreview
+                            ? "bg-paper-elevated text-ink shadow-2xs"
+                            : "text-ink-soft hover:text-ink",
+                        )}
+                      >
+                        <Code aria-hidden="true" className="h-3.5 w-3.5" />
+                        <span>Source</span>
+                      </button>
+                    </div>
 
-                    {/* Actions */}
-                    <div className="flex items-center gap-2">
+                    {/* Grouped Actions: AI + Export */}
+                    <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
+                      <button
+                        type="button"
+                        aria-label="AI Summary"
+                        title="Summarize conversation with Gemini"
+                        aria-pressed={summaryOpen}
+                        onClick={() => {
+                          setSummaryOpen((prev) => {
+                            const next = !prev;
+                            if (next) {
+                              window.requestAnimationFrame(() => {
+                                outputSectionRef.current?.scrollIntoView({
+                                  behavior: "smooth",
+                                  block: "start",
+                                });
+                              });
+                            }
+                            return next;
+                          });
+                        }}
+                        className={cn(
+                          "inline-flex h-8 items-center gap-1.5 rounded-md border px-2.5 font-sans text-xs font-medium active:scale-[0.97] transition-[transform,background-color,border-color,color] duration-150 ease-out",
+                          summaryOpen
+                            ? "border-accent bg-accent/10 text-accent"
+                            : "border-line bg-paper text-ink-soft hover:bg-paper-raised hover:text-ink hover:border-line-strong",
+                        )}
+                      >
+                        <Sparkles aria-hidden="true" className="h-3.5 w-3.5" />
+                        <span className="hidden sm:inline">Summarize</span>
+                      </button>
+
+                      <button
+                        type="button"
+                        aria-label="Continue here"
+                        title="Continue conversation in chat panel below"
+                        aria-pressed={continuationOpen}
+                        onClick={() => {
+                          setContinuationOpen((prev) => {
+                            const next = !prev;
+                            if (next) {
+                              window.requestAnimationFrame(() => {
+                                continuationRef.current?.scrollIntoView({
+                                  behavior: "smooth",
+                                  block: "start",
+                                });
+                              });
+                            }
+                            return next;
+                          });
+                        }}
+                        className={cn(
+                          "inline-flex h-8 items-center gap-1.5 rounded-md border px-2.5 font-sans text-xs font-medium active:scale-[0.97] transition-[transform,background-color,border-color,color] duration-150 ease-out",
+                          continuationOpen
+                            ? "border-accent bg-accent/10 text-accent"
+                            : "border-line bg-paper text-ink-soft hover:bg-paper-raised hover:text-ink hover:border-line-strong",
+                        )}
+                      >
+                        <MessageSquare
+                          aria-hidden="true"
+                          className="h-3.5 w-3.5"
+                        />
+                        <span className="hidden md:inline">Continue here</span>
+                      </button>
+
+                      <span aria-hidden="true" className="hidden sm:block h-4 w-px bg-line mx-0.5" />
+
                       <ShareDropdown
                         markdown={deferredMarkdown}
                         isOpen={isShareDropdownOpen}
                         onOpenChange={setIsShareDropdownOpen}
                         onOpenProvider={(url) => window.open(url, "_blank")}
                       />
-                      <button
-                        type="button"
-                        aria-label="Continue chat"
-                        title="Continue chat"
-                        aria-pressed={continuationOpen}
-                        onClick={() => setContinuationOpen((v) => !v)}
-                        className="inline-flex h-8 w-8 items-center justify-center rounded-md border border-line bg-paper text-ink-soft hover:bg-paper-raised hover:text-ink hover:border-line-strong active:scale-[0.97] transition-[transform,background-color,border-color,color] duration-150 ease-snappy"
-                      >
-                        <MessageSquare
-                          aria-hidden="true"
-                          className="h-3.5 w-3.5"
-                        />
-                      </button>
 
                       <Button
                         variant="primary"
                         aria-label={copyLabel}
-                        className="min-h-8 h-8 px-3 rounded-md gap-1.5 font-medium text-xs shadow-sm"
+                        className="min-h-8 h-8 px-3 rounded-md gap-1.5 font-medium text-xs shadow-sm active:scale-[0.97]"
                         onClick={handleCopy}
                       >
                         {copyState === "copied" ? (
@@ -1351,25 +1471,32 @@ function Home() {
                       <Button
                         variant="secondary-outline"
                         aria-label="Download Markdown file"
-                        className="min-h-8 h-8 px-3 rounded-md gap-1.5 font-medium text-xs"
+                        className="min-h-8 h-8 px-2.5 sm:px-3 rounded-md gap-1.5 font-medium text-xs active:scale-[0.97]"
                         onClick={handleDownload}
                       >
                         <Download
                           aria-hidden="true"
                           className="h-3.5 w-3.5 text-ink-soft group-hover/button:text-ink"
                         />
-                        <span>Download .md</span>
+                        <span className="hidden sm:inline">Download .md</span>
                       </Button>
                     </div>
                   </div>
 
+                  {/* Inline AI Summary right below the toolbar */}
+                  <AiSummaryPanel
+                    markdown={deferredMarkdown}
+                    isOpen={summaryOpen}
+                    onClose={() => setSummaryOpen(false)}
+                  />
+
                   {/* View Panes */}
-                  <div className="flex min-h-0 flex-1 flex-col overflow-hidden relative">
-                    <div className="flex min-h-0 flex-1 flex-col">
+                  <div className="flex flex-1 flex-col relative">
+                    <div className="flex flex-1 flex-col">
                       {/* Left Pane (Preview) — chat message cards */}
                       {outputMode === "preview" && (
                         <article
-                          className="output-surface min-h-0 flex-1 overflow-auto leading-[1.68] text-ink"
+                          className="output-surface flex-1 leading-[1.68] text-ink"
                           ref={(node) => {
                             outputBodyRef.current = node;
                           }}
@@ -1619,7 +1746,7 @@ function Home() {
                       {/* Right Pane (Markdown source) */}
                       {outputMode === "markdown" && (
                         <pre
-                          className="output-surface m-0 min-h-0 flex-1 overflow-auto whitespace-pre-wrap font-mono text-[0.88rem] leading-[1.65] text-ink"
+                          className="output-surface m-0 flex-1 whitespace-pre-wrap font-mono text-[0.88rem] leading-[1.65] text-ink"
                           ref={(node) => {
                             outputBodyRef.current = node;
                           }}
@@ -1633,13 +1760,15 @@ function Home() {
                 </section>
               </div>
 
-              {/* Bottom: Continue Chat (icon trigger lives in the toolbar) */}
-              <ChatContinuation
-                markdown={deferredMarkdown}
-                trigger="none"
-                expanded={continuationOpen}
-                onExpandedChange={setContinuationOpen}
-              />
+              {/* Bottom: Continue Chat */}
+              <div ref={continuationRef} className="scroll-mt-20">
+                <ChatContinuation
+                  markdown={deferredMarkdown}
+                  trigger="none"
+                  expanded={continuationOpen}
+                  onExpandedChange={setContinuationOpen}
+                />
+              </div>
             </div>
           ) : null}
         </div>

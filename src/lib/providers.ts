@@ -24,13 +24,6 @@ export const shareProviders: ShareProvider[] = [
     description: 'Continue conversation',
   },
   {
-    id: 'copilot',
-    name: 'Copilot',
-    url: 'https://copilot.microsoft.com',
-    faviconUrl: 'https://www.google.com/s2/favicons?domain=copilot.microsoft.com',
-    description: 'Continue conversation',
-  },
-  {
     id: 'gemini',
     name: 'Gemini',
     url: 'https://gemini.google.com',

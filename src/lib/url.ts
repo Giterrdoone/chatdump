@@ -3,7 +3,6 @@ import { ChatdumpError } from './errors'
 export type ShareProvider =
   | 'chatgpt'
   | 'claude'
-  | 'copilot'
   | 'gemini'
   | 'grok'
   | 'meta'
@@ -30,10 +29,6 @@ const PROVIDER_DETAILS: Record<
   claude: {
     canonicalHost: 'claude.ai',
     pathPrefix: 'share',
-  },
-  copilot: {
-    canonicalHost: 'copilot.microsoft.com',
-    pathPrefix: 'shares',
   },
   gemini: {
     canonicalHost: 'gemini.google.com',
@@ -113,8 +108,6 @@ function getProviderForHost(hostname: string): ShareProvider {
       return 'chatgpt'
     case 'claude.ai':
       return 'claude'
-    case 'copilot.microsoft.com':
-      return 'copilot'
     case 'g.co':
     case 'gemini.google.com':
     case 'share.gemini.google':
@@ -149,15 +142,6 @@ function readShareId(
     hostname === 'claude.ai' &&
     pathParts.length === 2 &&
     pathParts[0] === 'share' &&
-    pathParts[1]
-  ) {
-    return pathParts[1]
-  }
-
-  if (
-    hostname === 'copilot.microsoft.com' &&
-    pathParts.length === 2 &&
-    pathParts[0] === 'shares' &&
     pathParts[1]
   ) {
     return pathParts[1]

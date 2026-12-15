@@ -631,10 +631,6 @@ export function ChatContinuation({
       redirectUrl = isTooLong
         ? "https://grok.com/"
         : `https://grok.com/?prompt=${encodeURIComponent(editableContext)}`;
-    } else if (settings.selectedModel === "copilot-web") {
-      redirectUrl = isTooLong
-        ? "https://copilot.microsoft.com/"
-        : `https://copilot.microsoft.com/?prompt=${encodeURIComponent(editableContext)}`;
     } else if (settings.selectedModel === "meta-web") {
       redirectUrl = isTooLong
         ? "https://www.meta.ai/"
@@ -652,9 +648,9 @@ export function ChatContinuation({
                 ? "Gemini"
                 : settings.selectedModel === "grok-web"
                   ? "Grok"
-                  : settings.selectedModel === "meta-web"
-                    ? "Meta AI"
-                    : "Copilot"
+                  : settings.selectedModel === "grok-web"
+                    ? "Grok"
+                    : "Meta AI"
         }...`,
       );
     } else {
@@ -1094,9 +1090,9 @@ export function ChatContinuation({
                       ? "Gemini"
                       : settings.selectedModel === "grok-web"
                         ? "Grok"
-                        : settings.selectedModel === "meta-web"
-                          ? "Meta AI"
-                          : "Copilot"}
+                        : settings.selectedModel === "grok-web"
+                          ? "Grok"
+                          : "Meta AI"}
               </p>
               <p className="text-[0.78rem] text-ink-soft mt-1 leading-relaxed">
                 Browser web apps do not support API streaming. Instead, we'll
