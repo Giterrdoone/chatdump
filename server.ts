@@ -4,6 +4,14 @@ import {
   isChatProxyRequest,
 } from './src/lib/chat-proxy'
 import {
+  handleChatGptImageProxyRequest,
+  isChatGptImageProxyRequest,
+} from './src/lib/chatgpt-images'
+import {
+  handleImageBytesProxyRequest,
+  isImageBytesProxyRequest,
+} from './src/lib/image-proxy'
+import {
   handleClaudeSnapshotProxyRequest,
   isClaudeSnapshotProxyRequest,
 } from './src/lib/claude-proxy'
@@ -31,6 +39,7 @@ const snapshotLimiter = createRateLimiter({ max: 30, windowMs: 60_000 })
 const serverFnLimiter = createRateLimiter({ max: 120, windowMs: 60_000 })
 const healthLimiter = createRateLimiter({ max: 60, windowMs: 60_000 })
 const summarizeLimiter = createRateLimiter({ max: 30, windowMs: 60_000 })
+const imageProxyLimiter = createRateLimiter({ max: 60, windowMs: 60_000 })
 
 function guardEndpoint(
   request: Request,
@@ -67,6 +76,24 @@ export default createServerEntry({
       })
       if (blocked) return blocked
       return handleChatProxyRequest(request)
+    }
+
+    if (isChatGptImageProxyRequest(request)) {
+      const blocked = guardEndpoint(request, imageProxyLimiter, {
+        checkOrigin: true,
+        name: 'chatgpt-image',
+      })
+      if (blocked) return blocked
+      return handleChatGptImageProxyRequest(request)
+    }
+
+    if (isImageBytesProxyRequest(request)) {
+      const blocked = guardEndpoint(request, imageProxyLimiter, {
+        checkOrigin: true,
+        name: 'image-bytes',
+      })
+      if (blocked) return blocked
+      return handleImageBytesProxyRequest(request)
     }
 
     if (isClaudeSnapshotProxyRequest(request)) {

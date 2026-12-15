@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it } from 'bun:test'
+import { clearFreeQuotaBuckets } from '../free-quota'
 import {
   clearSummaryCache,
   DEFAULT_SUMMARY_MODEL,
@@ -12,6 +13,7 @@ import {
 describe('summarize', () => {
   beforeEach(() => {
     clearSummaryCache()
+    clearFreeQuotaBuckets()
   })
   it('recognizes /api/summarize requests', () => {
     expect(isSummarizeRequest(new Request('https://chatdump.test/api/summarize'))).toBe(true)

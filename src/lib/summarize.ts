@@ -1,4 +1,11 @@
-export type SummaryStyle = 'concise' | 'detailed' | 'action-items'
+import { consumeFreeQuota, peekFreeQuota } from './free-quota'
+
+export type SummaryStyle = 'concise' | 'detailed' | 'action-items' | 'describe-image'
+
+export interface SummaryInlineImage {
+  mimeType: string
+  data: string
+}
 
 export interface GeminiSummaryModel {
   id: string
@@ -26,8 +33,11 @@ export const GEMINI_SUMMARY_MODELS: GeminiSummaryModel[] = [
 
 export const DEFAULT_SUMMARY_MODEL = 'gemini-3.5-flash-lite'
 export const SUMMARY_CACHE_TTL_MS = 24 * 60 * 60 * 1000
-const MAX_SUMMARY_CACHE_ENTRIES = 200
+const MAX_SUMMARY_CACHE_ENTRIES = 250
 const MAX_MARKDOWN_CHARS = 400_000
+const MAX_INLINE_IMAGES = 3
+const MAX_INLINE_IMAGE_BASE64_CHARS = 360_000 // ~270 KB binary ceiling per client-downscaled thumbnail
+const ALLOWED_IMAGE_MIMES = new Set(['image/jpeg', 'image/png', 'image/webp'])
 
 interface CachedSummaryEntry {
   summary: string
@@ -41,13 +51,7 @@ const inFlightSummaryRequests = new Map<
   Promise<{ summary: string; model: string }>
 >()
 
-/** Pure-JS dual-32-bit FNV-1a hash safe for both browser and server bundles. */
-export function buildSummaryCacheKey(
-  markdown: string,
-  model: string,
-  style: SummaryStyle,
-): string {
-  const input = `${model}\0${style}\0${markdown.trim()}`
+function fnvPair(input: string): string {
   let h1 = 0x811c9dc5
   let h2 = 0x811c9dc5 ^ 0xdeadbeef
   for (let i = 0; i < input.length; i++) {
@@ -57,7 +61,24 @@ export function buildSummaryCacheKey(
     h2 ^= code ^ (i & 0xff)
     h2 = Math.imul(h2, 0x01000193)
   }
-  return `${model}:${style}:${input.length}:${(h1 >>> 0).toString(36)}-${(h2 >>> 0).toString(36)}`
+  return `${(h1 >>> 0).toString(36)}-${(h2 >>> 0).toString(36)}`
+}
+
+/** Pure-JS dual-32-bit FNV-1a hash safe for both browser and server bundles. */
+export function buildSummaryCacheKey(
+  markdown: string,
+  model: string,
+  style: SummaryStyle,
+  images?: SummaryInlineImage[],
+): string {
+  const imgSig =
+    images && images.length > 0
+      ? images.map((img) => `${img.data.length}:${img.data.slice(0, 64)}${img.data.slice(-64)}`).join('|')
+      : ''
+  const input = imgSig
+    ? `${model}\0${style}\0${markdown.trim()}\0${imgSig}`
+    : `${model}\0${style}\0${markdown.trim()}`
+  return `${model}:${style}:${input.length}:${fnvPair(input)}`
 }
 
 export function clearSummaryCache() {
@@ -91,28 +112,52 @@ function setCachedSummary(
   }
 }
 
+function sanitizeInlineImages(raw: unknown): SummaryInlineImage[] {
+  if (!Array.isArray(raw)) return []
+  const out: SummaryInlineImage[] = []
+  for (const item of raw.slice(0, MAX_INLINE_IMAGES)) {
+    if (!item || typeof item !== 'object') continue
+    const rec = item as { mimeType?: unknown; data?: unknown }
+    if (typeof rec.mimeType !== 'string' || typeof rec.data !== 'string') continue
+    const mimeType = rec.mimeType.toLowerCase()
+    const data = rec.data.trim()
+    if (!ALLOWED_IMAGE_MIMES.has(mimeType)) continue
+    if (!data || data.length > MAX_INLINE_IMAGE_BASE64_CHARS) continue
+    out.push({ mimeType, data })
+  }
+  return out
+}
+
 const STYLE_INSTRUCTIONS: Record<SummaryStyle, string> = {
   concise: [
-    'Summarize this AI conversation concisely in Markdown.',
+    'Summarize this shared AI content concisely in Markdown.',
+    'If images are attached, incorporate what is visually shown in them (subject, style, diagrams, or visible text).',
     'Include:',
     '1. A 1-2 sentence **TL;DR**.',
-    '2. **Key Takeaways** (3-6 bullet points capturing the core insights, answers, or conclusions).',
+    '2. **Key Takeaways** (3-6 bullet points capturing the core insights, visual details, answers, or conclusions).',
     'Be direct, accurate, and avoid filler.',
   ].join('\n'),
   detailed: [
-    'Provide a structured, thorough summary of this AI conversation in Markdown.',
+    'Provide a structured, thorough summary of this shared AI content in Markdown.',
+    'If images are attached, describe their visual content, text/code, or diagrams accurately.',
     'Include:',
     '1. **Overview** (main goal and context).',
-    '2. **Main Topics & Findings** (organized with clear sub-bullets, preserving important technical details, code/tool names, or constraints).',
+    '2. **Main Topics & Findings** (organized with clear sub-bullets, preserving important technical or visual details).',
     '3. **Outcome / Final Answer**.',
-    'Be accurate to the transcript and avoid inventing details.',
+    'Be accurate and avoid inventing details.',
   ].join('\n'),
   'action-items': [
-    'Extract actionable next steps and decisions from this AI conversation in Markdown.',
+    'Extract actionable next steps, reusable prompts, or decisions from this shared AI content in Markdown.',
+    'If an image is attached with little text, also include a ready-to-reuse **Recreation Prompt**.',
     'Include:',
-    '1. **Decisions Made** (bullet list, or "None explicitly stated" if none).',
+    '1. **Decisions / Key Outputs** (bullet list, or "None explicitly stated" if none).',
     '2. **Action Items** (checklist `- [ ] ...` of concrete next steps, commands, or follow-ups).',
     '3. **Open Questions / Blockers** (if any).',
+  ].join('\n'),
+  'describe-image': [
+    'Describe the attached image accurately in 2-4 concise sentences so another AI or reader who cannot see the pixels gets full context.',
+    'Cover subject, visual style, composition, colors/mood, and transcribe any important visible text or code verbatim.',
+    'Output plain prose only — no headings, no bullet lists, and no intro filler.',
   ].join('\n'),
 }
 
@@ -130,10 +175,28 @@ export function isSummarizeRequest(request: Request): boolean {
   return new URL(request.url).pathname === '/api/summarize'
 }
 
+export function hasSummaryCacheOrInFlight(options: {
+  markdown: string
+  model?: string
+  style?: SummaryStyle
+  images?: SummaryInlineImage[]
+  now?: number
+}): boolean {
+  const model = options.model?.trim() || DEFAULT_SUMMARY_MODEL
+  const style: SummaryStyle =
+    options.style && options.style in STYLE_INSTRUCTIONS ? options.style : 'concise'
+  const key = buildSummaryCacheKey(options.markdown, model, style, options.images)
+  return (
+    Boolean(getCachedSummary(key, options.now ?? Date.now())) ||
+    inFlightSummaryRequests.has(key)
+  )
+}
+
 export async function summarizeConversationWithGemini(options: {
   markdown: string
   model?: string
   style?: SummaryStyle
+  images?: SummaryInlineImage[]
   apiKey?: string
   forceRefresh?: boolean
   now?: () => number
@@ -168,8 +231,9 @@ export async function summarizeConversationWithGemini(options: {
       ? options.style
       : 'concise'
 
+  const images = sanitizeInlineImages(options.images)
   const now = options.now ?? Date.now
-  const cacheKey = buildSummaryCacheKey(markdown, model, style)
+  const cacheKey = buildSummaryCacheKey(markdown, model, style, images)
 
   if (!options.forceRefresh) {
     const cached = getCachedSummary(cacheKey, now())
@@ -192,6 +256,13 @@ export async function summarizeConversationWithGemini(options: {
   const fetchImpl = options.fetchImpl ?? fetch
   const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`
 
+  const userParts: Array<Record<string, unknown>> = [
+    { text: `${STYLE_INSTRUCTIONS[style]}\n\n---\n\n${clippedMarkdown}` },
+    ...images.map((img) => ({
+      inlineData: { mimeType: img.mimeType, data: img.data },
+    })),
+  ]
+
   const requestPromise = (async () => {
     const response = await fetchImpl(endpoint, {
       method: 'POST',
@@ -203,18 +274,14 @@ export async function summarizeConversationWithGemini(options: {
         systemInstruction: {
           parts: [
             {
-              text: 'You are an expert technical editor summarizing exported AI chat transcripts. Only state facts present in the transcript.',
+              text: 'You are an expert technical and visual editor analyzing exported AI chat transcripts and shared AI images. Only state facts present in the transcript or attached images.',
             },
           ],
         },
         contents: [
           {
             role: 'user',
-            parts: [
-              {
-                text: `${STYLE_INSTRUCTIONS[style]}\n\n---\n\n${clippedMarkdown}`,
-              },
-            ],
+            parts: userParts,
           },
         ],
         generationConfig: {
@@ -275,10 +342,13 @@ export async function handleSummarizeRequest(
   fetchImpl: typeof fetch = fetch,
 ): Promise<Response> {
   if (request.method === 'GET') {
+    const configured = Boolean(getServerGeminiApiKey())
+    const quota = configured ? peekFreeQuota(request) : null
     return Response.json({
-      configured: Boolean(getServerGeminiApiKey()),
+      configured,
       models: GEMINI_SUMMARY_MODELS,
       defaultModel: DEFAULT_SUMMARY_MODEL,
+      ...(quota ? { quota } : {}),
     })
   }
 
@@ -290,6 +360,7 @@ export async function handleSummarizeRequest(
     markdown?: unknown
     model?: unknown
     style?: unknown
+    images?: unknown
     apiKey?: unknown
     forceRefresh?: unknown
   }
@@ -307,22 +378,84 @@ export async function handleSummarizeRequest(
     )
   }
 
+  const userApiKey = typeof body.apiKey === 'string' ? body.apiKey.trim() : ''
+  const usingServerKey = !userApiKey && Boolean(getServerGeminiApiKey())
+  const style: SummaryStyle | undefined =
+    body.style === 'concise' ||
+    body.style === 'detailed' ||
+    body.style === 'action-items' ||
+    body.style === 'describe-image'
+      ? body.style
+      : undefined
+  const model = typeof body.model === 'string' ? body.model : undefined
+  const images = sanitizeInlineImages(body.images)
+  const forceRefresh = body.forceRefresh === true
+
+  let setCookieHeader: string | undefined
+  let quotaMeta: { dailyLimit: number; remainingFree: number } | undefined
+
+  if (usingServerKey) {
+    const isHit =
+      !forceRefresh &&
+      hasSummaryCacheOrInFlight({
+        markdown: body.markdown,
+        model,
+        style,
+        images,
+      })
+
+    if (isHit) {
+      quotaMeta = peekFreeQuota(request)
+    } else {
+      const quota = consumeFreeQuota(request)
+      if (!quota.allowed) {
+        const errorMessage =
+          quota.reason === 'burst'
+            ? 'Too many free requests at once. Wait a minute, or add your own free Gemini key in Settings.'
+            : `Daily free limit reached (${quota.dailyLimit}/day). Add your own free Google AI Studio key in Settings for unlimited use.`
+        return Response.json(
+          {
+            error: errorMessage,
+            quotaExceeded: true,
+            remainingFree: quota.remainingFree,
+            dailyLimit: quota.dailyLimit,
+          },
+          {
+            status: 429,
+            headers: { 'Retry-After': String(quota.retryAfterSeconds) },
+          },
+        )
+      }
+      setCookieHeader = quota.setCookieHeader
+      quotaMeta = {
+        dailyLimit: quota.dailyLimit,
+        remainingFree: quota.remainingFree,
+      }
+    }
+  }
+
   try {
     const result = await summarizeConversationWithGemini({
       markdown: body.markdown,
-      model: typeof body.model === 'string' ? body.model : undefined,
-      style:
-        body.style === 'concise' ||
-        body.style === 'detailed' ||
-        body.style === 'action-items'
-          ? body.style
-          : undefined,
-      apiKey: typeof body.apiKey === 'string' ? body.apiKey : undefined,
-      forceRefresh: body.forceRefresh === true,
+      model,
+      style,
+      images,
+      apiKey: userApiKey || undefined,
+      forceRefresh,
       fetchImpl,
     })
 
-    return Response.json(result)
+    const headers = new Headers({ 'Content-Type': 'application/json' })
+    if (setCookieHeader) {
+      headers.set('Set-Cookie', setCookieHeader)
+    }
+    return new Response(
+      JSON.stringify({
+        ...result,
+        ...(quotaMeta ? { quota: quotaMeta } : {}),
+      }),
+      { status: 200, headers },
+    )
   } catch (err) {
     const message =
       err instanceof Error ? err.message : 'Failed to generate summary.'

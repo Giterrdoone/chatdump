@@ -3,7 +3,7 @@ export const CHAT_PROXY_PATH = '/api/chat-proxy'
 type ChatProvider = 'anthropic' | 'openai' | 'grok' | 'mistral'
 
 interface ChatMessage {
-  content: string
+  content: string | unknown[]
   role: string
 }
 
@@ -35,8 +35,9 @@ export async function handleChatProxyRequest(request: Request): Promise<Response
     })
   }
 
+  const MAX_PROXY_BODY_BYTES = 1_500_000
   const contentLength = request.headers.get('content-length')
-  if (contentLength && parseInt(contentLength, 10) > 500_000) {
+  if (contentLength && parseInt(contentLength, 10) > MAX_PROXY_BODY_BYTES) {
     return new Response(JSON.stringify({ error: 'payload_too_large' }), {
       headers: { 'content-type': 'application/json' },
       status: 413,
@@ -54,7 +55,7 @@ export async function handleChatProxyRequest(request: Request): Promise<Response
     })
   }
 
-  if (JSON.stringify(body).length > 500_000) {
+  if (JSON.stringify(body).length > MAX_PROXY_BODY_BYTES) {
     return new Response(JSON.stringify({ error: 'payload_too_large' }), {
       headers: { 'content-type': 'application/json' },
       status: 413,
@@ -235,7 +236,7 @@ async function fetchAnthropic(
     stream: true,
   }
 
-  if (systemMessage) {
+  if (systemMessage && typeof systemMessage.content === 'string') {
     body.system = systemMessage.content
   }
 

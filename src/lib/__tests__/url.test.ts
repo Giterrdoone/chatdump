@@ -12,6 +12,15 @@ describe('normalizeShareUrl', () => {
     expect(normalized.url.toString()).toBe(
       'https://chatgpt.com/share/12345678-1234-1234-1234-1234567890ab',
     )
+
+    const mediaShare = normalizeShareUrl(
+      'https://chatgpt.com/s/m_6b21a3ea44a081918684c95b59352fd9?utm=1',
+    )
+    expect(mediaShare.provider).toBe('chatgpt')
+    expect(mediaShare.shareId).toBe('m_6b21a3ea44a081918684c95b59352fd9')
+    expect(mediaShare.url.toString()).toBe(
+      'https://chatgpt.com/s/m_6b21a3ea44a081918684c95b59352fd9',
+    )
   })
 
   test('canonicalizes Gemini share URLs, including g.co short links', () => {

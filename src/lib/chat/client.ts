@@ -5,11 +5,6 @@ export async function* streamChatCompletion(
   options: ChatCompletionOptions,
 ): AsyncGenerator<string, void, void> {
   const { provider, model, messages, providerConfig, signal } = options
-
-  if (provider === 'webapp') {
-    throw new Error('Web Apps do not support direct API streaming.')
-  }
-
   const entry = MODEL_PROVIDERS[provider]
 
   if (provider === 'ollama') {
@@ -67,7 +62,15 @@ async function* streamOllama(
   const response = await fetch(`${baseUrl}/api/chat`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ model, messages, stream: true }),
+    body: JSON.stringify({
+      model,
+      messages: messages.map((m) =>
+        m.images && m.images.length > 0
+          ? { role: m.role, content: m.content, images: m.images.map((i) => i.base64) }
+          : { role: m.role, content: m.content },
+      ),
+      stream: true,
+    }),
     signal,
   })
 
@@ -109,7 +112,12 @@ async function* streamGoogle(
 
   const contents = nonSystemMessages.map((m) => ({
     role: m.role === 'assistant' ? 'model' : 'user',
-    parts: [{ text: m.content }],
+    parts: [
+      { text: m.content },
+      ...(m.images ?? []).map((img) => ({
+        inlineData: { mimeType: img.mimeType, data: img.base64 },
+      })),
+    ],
   }))
 
   const body: Record<string, unknown> = { contents }
@@ -141,6 +149,42 @@ async function* streamGoogle(
   })
 }
 
+function toOpenAIMessage(m: ChatMessage): Record<string, unknown> {
+  if (!m.images || m.images.length === 0) {
+    return { role: m.role, content: m.content }
+  }
+  return {
+    role: m.role,
+    content: [
+      { type: 'text', text: m.content },
+      ...m.images.map((img) => ({
+        type: 'image_url',
+        image_url: { url: img.dataUrl },
+      })),
+    ],
+  }
+}
+
+function toAnthropicMessage(m: ChatMessage): Record<string, unknown> {
+  if (!m.images || m.images.length === 0) {
+    return { role: m.role, content: m.content }
+  }
+  return {
+    role: m.role,
+    content: [
+      { type: 'text', text: m.content },
+      ...m.images.map((img) => ({
+        type: 'image',
+        source: {
+          type: 'base64',
+          media_type: img.mimeType,
+          data: img.base64,
+        },
+      })),
+    ],
+  }
+}
+
 async function* streamViaProxy(
   provider: string,
   model: string,
@@ -153,12 +197,12 @@ async function* streamViaProxy(
   if (provider === 'anthropic') {
     const systemMessages = messages.filter((m) => m.role === 'system')
     const nonSystemMessages = messages.filter((m) => m.role !== 'system')
-    body.messages = nonSystemMessages
+    body.messages = nonSystemMessages.map(toAnthropicMessage)
     if (systemMessages.length > 0) {
       body.system = systemMessages.map((m) => m.content).join('\n\n')
     }
   } else {
-    body.messages = messages
+    body.messages = messages.map(toOpenAIMessage)
   }
 
   const response = await fetch('/api/chat-proxy', {
@@ -183,54 +227,6 @@ async function* streamViaProxy(
   })
 }
 
-export async function* streamOpenAICompat(
-  url: string,
-  body: Record<string, unknown>,
-  headers: Record<string, string>,
-  signal?: AbortSignal,
-): AsyncGenerator<string> {
-  const response = await fetch(url, {
-    method: 'POST',
-    headers: { 'content-type': 'application/json', ...headers },
-    body: JSON.stringify(body),
-    signal,
-  })
-
-  if (!response.ok) {
-    throw new Error(await parseErrorResponseText(response, 'API Error'))
-  }
-
-  const reader = response.body?.getReader()
-  if (!reader) throw new Error('No response body')
-
-  const decoder = new TextDecoder()
-  let buffer = ''
-
-  while (true) {
-    const { done, value } = await reader.read()
-    if (done) break
-
-    buffer += decoder.decode(value, { stream: true })
-    const lines = buffer.split('\n')
-    buffer = lines.pop() ?? ''
-
-    for (const line of lines) {
-      const trimmed = line.trim()
-      if (!trimmed || !trimmed.startsWith('data: ')) continue
-      const data = trimmed.slice(6)
-      if (data === '[DONE]') return
-
-      try {
-        const parsed = JSON.parse(data) as { choices?: { delta?: { content?: string } }[] }
-        const token = parsed.choices?.[0]?.delta?.content
-        if (typeof token === 'string') yield token
-      } catch {
-        // Skip malformed SSE lines
-      }
-    }
-  }
-}
-
 async function* streamOpenAICompatible(
   url: string,
   model: string,
@@ -246,7 +242,7 @@ async function* streamOpenAICompatible(
   const response = await fetch(url, {
     method: 'POST',
     headers,
-    body: JSON.stringify({ model, messages, stream: true }),
+    body: JSON.stringify({ model, messages: messages.map(toOpenAIMessage), stream: true }),
     signal,
   })
 

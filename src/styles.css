@@ -285,12 +285,13 @@ body {
   box-shadow: 0 0 0 3px var(--focus);
 }
 
-.markdown-preview>* {
+:where(.markdown-preview > *) {
   margin: 0;
 }
 
 .markdown-preview {
   overflow-wrap: anywhere;
+  font-size: 0.94rem;
 }
 
 /* Result density: slightly smaller, slightly stronger body copy so long
@@ -300,51 +301,51 @@ body {
   font-weight: 450;
 }
 
-.markdown-preview>*+* {
-  margin-top: 1.2rem;
+.markdown-preview > * + * {
+  margin-top: 1rem;
 }
 
-/* Headings spacing: more space above, less space below */
-.markdown-preview>*+h1 {
-  margin-top: 2.2rem;
+/* Headings spacing: generous space above, tight space below */
+.markdown-preview > * + h1 {
+  margin-top: 1.75rem;
 }
-.markdown-preview>*+h2 {
-  margin-top: 2rem;
-}
-.markdown-preview>*+h3,
-.markdown-preview>*+h4,
-.markdown-preview>*+h5,
-.markdown-preview>*+h6 {
+.markdown-preview > * + h2 {
   margin-top: 1.6rem;
 }
+.markdown-preview > * + h3,
+.markdown-preview > * + h4,
+.markdown-preview > * + h5,
+.markdown-preview > * + h6 {
+  margin-top: 1.4rem;
+}
 
-.markdown-preview>h1+*,
-.markdown-preview>h2+*,
-.markdown-preview>h3+*,
-.markdown-preview>h4+*,
-.markdown-preview>h5+*,
-.markdown-preview>h6+* {
-  margin-top: 0.5rem;
+.markdown-preview > h1 + *,
+.markdown-preview > h2 + *,
+.markdown-preview > h3 + *,
+.markdown-preview > h4 + *,
+.markdown-preview > h5 + *,
+.markdown-preview > h6 + * {
+  margin-top: 0.55rem;
 }
 
 /* Bold pseudo-headings (paragraphs containing only bold text) */
-.markdown-preview>*+p:has(> strong:only-child) {
-  margin-top: 1.6rem;
+.markdown-preview > * + p:has(> strong:only-child) {
+  margin-top: 1.35rem;
 }
-.markdown-preview>p:has(> strong:only-child)+* {
+.markdown-preview > p:has(> strong:only-child) + * {
   margin-top: 0.5rem;
 }
 
-.markdown-preview>.table-scroll-wrapper+*,
-.markdown-preview>*+.table-scroll-wrapper {
+.markdown-preview > .table-scroll-wrapper + *,
+.markdown-preview > * + .table-scroll-wrapper {
   margin-top: 1.2rem;
 }
 
-.markdown-preview>pre+*,
-.markdown-preview>.code-block-wrapper+*,
-.markdown-preview>*+pre,
-.markdown-preview>*+.code-block-wrapper {
-  margin-top: 1.4rem;
+.markdown-preview > pre + *,
+.markdown-preview > .code-block-wrapper + *,
+.markdown-preview > * + pre,
+.markdown-preview > * + .code-block-wrapper {
+  margin-top: 1.25rem;
 }
 
 .markdown-preview strong {
@@ -360,9 +361,8 @@ body {
 .markdown-preview h2,
 .markdown-preview h3,
 .markdown-preview h4 {
-  font-weight: 600;
-  line-height: 1.25;
-  margin: 0;
+  font-weight: 650;
+  line-height: 1.3;
 }
 
 .markdown-preview h1 {
@@ -416,27 +416,23 @@ body {
   white-space: pre-wrap;
 }
 
-.markdown-preview p,
-.markdown-preview ul,
-.markdown-preview ol,
-.markdown-preview blockquote {
-  margin: 0;
-}
-
 .markdown-preview pre,
 .markdown-preview table {
   margin: 0;
 }
 
-.markdown-preview p+p,
-.markdown-preview ul+p,
-.markdown-preview ol+p {
-  margin-top: 0.85rem;
-}
-
 .markdown-preview ul,
 .markdown-preview ol {
-  padding-left: 1.25rem;
+  padding-left: 1.35rem;
+}
+
+.markdown-preview li + li {
+  margin-top: 0.35rem;
+}
+
+.markdown-preview li > ul,
+.markdown-preview li > ol {
+  margin-top: 0.35rem;
 }
 
 .markdown-preview ul {
@@ -605,34 +601,28 @@ body {
 
 .markdown-preview hr {
   border: none;
-  border-top: 1.5px solid var(--line-strong);
-  margin: 0;
-  opacity: 0.7;
+  border-top: 1px solid var(--line-strong);
+  margin-top: 1.5rem;
+  margin-bottom: 1.5rem;
+}
+
+.markdown-preview > hr + * {
+  margin-top: 1.5rem;
 }
 
 .markdown-preview img {
-  border-radius: 0.95rem;
-  display: inline-block;
+  border-radius: 0.75rem;
+  border: 1px solid var(--line);
+  display: block;
   height: auto;
   max-width: 100%;
-  max-height: 60vh;
-  vertical-align: middle;
+  max-height: 62vh;
 }
 
 .markdown-preview .preview-image-wrapper {
-  display: inline-flex;
-  flex-wrap: wrap;
-  gap: 0.55rem;
-  align-items: flex-start;
-}
-
-.markdown-preview p:has(> .preview-image-wrapper:only-child) {
-  display: inline;
-}
-
-.markdown-preview .preview-image-wrapper {
-  display: grid;
-  gap: 0.55rem;
+  display: inline-grid;
+  gap: 0.5rem;
+  max-width: 100%;
 }
 
 .markdown-preview .preview-image-link {
@@ -902,8 +892,21 @@ body {
 }
 
 /* Tighten vertical rhythm inside message bodies */
+.chat-message-body.markdown-preview > * + *,
 .chat-message-body .markdown-preview > * + * {
-  margin-top: 0.9rem;
+  margin-top: 0.95rem;
+}
+
+.chat-message-body.markdown-preview > * + hr,
+.chat-message-body .markdown-preview > * + hr,
+.chat-message-body.markdown-preview > hr + *,
+.chat-message-body .markdown-preview > hr + * {
+  margin-top: 1.45rem;
+}
+
+.chat-message-body h1 {
+  font-size: 1.2rem;
+  letter-spacing: -0.025em;
 }
 
 /* Model name badge inside assistant header */

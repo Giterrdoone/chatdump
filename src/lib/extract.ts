@@ -1,6 +1,7 @@
 export { fetchSharePage } from './extract/loaders'
 export { extractConversationFromHtml } from './extract/payloads'
 
+import { resolveChatGptConversationImages } from './chatgpt-images'
 import { loadShareConversation } from './extract/loaders'
 import { renderConversationToMarkdown } from './render'
 import type { ConvertOptions, ConvertResult } from './types'
@@ -53,6 +54,10 @@ export async function convertShareUrlToMarkdown(
     : await getOrCreateCachedShareConversation(url.toString(), loader)
 
   const conversation = cached.conversation
+
+  if (provider === 'chatgpt') {
+    await resolveChatGptConversationImages(conversation, fetchImpl)
+  }
 
   if (options.title?.trim()) {
     conversation.title = options.title.trim()

@@ -75,7 +75,11 @@ export function normalizeShareUrl(rawUrl: string): ParsedShareUrl {
 
   parsed.hostname = PROVIDER_DETAILS[provider].canonicalHost
   parsed.hash = ''
-  parsed.pathname = `${PROVIDER_DETAILS[provider].pathPrefix}/${shareId}`
+  const pathPrefix =
+    provider === 'chatgpt' && (parts[0] === 's' || /^[a-z]{1,4}_/i.test(shareId))
+      ? 's'
+      : PROVIDER_DETAILS[provider].pathPrefix
+  parsed.pathname = `${pathPrefix}/${shareId}`
   parsed.search = ''
 
   return {
@@ -132,7 +136,7 @@ function readShareId(
   if (
     (hostname === 'chat.openai.com' || hostname === 'chatgpt.com') &&
     pathParts.length === 2 &&
-    pathParts[0] === 'share' &&
+    (pathParts[0] === 'share' || pathParts[0] === 's') &&
     pathParts[1]
   ) {
     return pathParts[1]

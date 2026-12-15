@@ -1,4 +1,5 @@
 import type { CodeBlock, ContentBlock, FileBlock, ImageBlock, MessageRole, NormalizedConversation, NormalizedMessage } from '../types'
+import { createChatGptShareFileApiUrl } from '../chatgpt-images'
 import { looksLikeMappingConversation, looksLikeMessagesConversation } from './candidates'
 import { asRecord, compactBlocks, normalizeTimestamp, readFirstString, readNestedString, readString, textBlock } from './utils'
 
@@ -108,8 +109,16 @@ function normalizeMessagesConversation(
     return null
   }
 
+  const sharedPostImageUrl = extractSharedPostImageUrl(candidate)
+  const dropReceiverFollowups = candidate.userMessageCount === 0
+
   const normalized = messageList
-    .map((message, index) => normalizeMessage(message, `message-${index + 1}`))
+    .map((message, index) =>
+      normalizeMessage(message, `message-${index + 1}`, {
+        dropReceiverFollowups,
+        sharedPostImageUrl,
+      }),
+    )
     .filter((message): message is NormalizedMessage => Boolean(message))
 
   if (normalized.length === 0) {
@@ -143,15 +152,24 @@ function normalizeMessagesConversation(
 function normalizeMessage(
   candidate: unknown,
   fallbackId: string,
+  options?: {
+    dropReceiverFollowups?: boolean
+    sharedPostImageUrl?: string
+  },
 ): NormalizedMessage | null {
   if (!candidate || typeof candidate !== 'object' || Array.isArray(candidate)) {
     return null
   }
 
   const message = candidate as Record<string, unknown>
+  if (options?.dropReceiverFollowups && isReceiverFollowupsOnlyMessage(message)) {
+    return null
+  }
+
   const role = normalizeRole(message)
   const blocks = compactBlocks([
     ...extractMessageBlocks(message),
+    ...extractPublicGeneratedImages(message, options?.sharedPostImageUrl),
     ...extractAttachments(message),
   ])
 
@@ -414,6 +432,68 @@ function looksLikeDallECodeBlock(codeText: string): boolean {
   } catch {
     return false
   }
+}
+
+function extractSharedPostImageUrl(candidate: Record<string, unknown>): string | undefined {
+  const sharedContent = asRecord(candidate.sharedContent)
+  const shareImages = asRecord(sharedContent?.shareImages)
+  const raw =
+    readString(sharedContent?.ogImageUrl) ??
+    readString(shareImages?.secureUrl) ??
+    readString(shareImages?.ogImage)
+  if (!raw) return undefined
+  if (
+    raw.includes('/backend-api/estuary/public_content/') ||
+    raw.includes('.oaiusercontent.com/')
+  ) {
+    return raw
+  }
+  return undefined
+}
+
+function isReceiverFollowupsOnlyMessage(message: Record<string, unknown>): boolean {
+  const source = asRecord(message.source)
+  const refs = source?.references
+  if (!Array.isArray(refs) || refs.length === 0) return false
+  return refs.every(
+    (ref) => asRecord(asRecord(ref)?.data)?.source === 'image_receiver_followups',
+  )
+}
+
+function extractPublicGeneratedImages(
+  message: Record<string, unknown>,
+  sharedPostImageUrl?: string,
+): ImageBlock[] {
+  const list = message.publicGeneratedImages
+  if (!Array.isArray(list) || list.length === 0) return []
+
+  const blocks: ImageBlock[] = []
+  for (const item of list) {
+    const entry = asRecord(item)
+    if (!entry) continue
+
+    const title = readString(entry.title)
+    const label = title || 'Generated image'
+    const file = asRecord(entry.file)
+    const fileId = readString(file?.fileId)
+    const publicShareId = readString(file?.publicShareId)
+    const publicPostId = readString(file?.publicPostId)
+
+    let url = readString(entry.url)
+    if (!url && publicShareId && fileId) {
+      url = createChatGptShareFileApiUrl(publicShareId, fileId)
+    } else if (!url && publicPostId && sharedPostImageUrl) {
+      url = sharedPostImageUrl
+    }
+
+    blocks.push({
+      alt: label,
+      kind: 'image',
+      label,
+      url,
+    })
+  }
+  return blocks
 }
 
 function extractAttachments(message: Record<string, unknown>): ContentBlock[] {
