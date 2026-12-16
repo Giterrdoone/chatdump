@@ -29,10 +29,14 @@ jobs:
       - name: Convert share link to Markdown
         env:
           CHATDUMP_CLAUDE_PROXY_URL: ${{ secrets.CHATDUMP_CLAUDE_PROXY_URL }}
-        run: bun run cli -- "${{ inputs.share_url }}" -o "${{ inputs.output_name }}" --stdout
+        run: |
+          set -euo pipefail
+          bun run cli -- "${{ inputs.share_url }}" -o "${{ inputs.output_name }}"
+          test -s "${{ inputs.output_name }}"
 
       - name: Upload Markdown transcript
         uses: actions/upload-artifact@v4
         with:
           name: markdown-transcript
           path: ${{ inputs.output_name }}
+          if-no-files-found: error
