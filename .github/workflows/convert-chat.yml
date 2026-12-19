@@ -15,6 +15,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: oven-sh/setup-bun@v2
       - run: bun install
+      - run: bunx playwright install --with-deps chromium
       - run: bun run cli -- "${{ inputs.share_url }}" -o transcript.md
       - uses: actions/upload-artifact@v7
         with:
