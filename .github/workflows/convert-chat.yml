@@ -1,0 +1,22 @@
+name: Convert Chat to Markdown
+
+on:
+  workflow_dispatch:
+    inputs:
+      share_url:
+        description: "Paste your chat share link"
+        required: true
+        type: string
+
+jobs:
+  convert:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+      - run: bun install
+      - run: bun run cli -- "${{ inputs.share_url }}" -o transcript.md
+      - uses: actions/upload-artifact@v7
+        with:
+          path: transcript.md
+          archive: false
